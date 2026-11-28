@@ -1,0 +1,396 @@
+# The first six systems' carts and disc, modelled from the same outlines Slot draws them with
+# (crates/slot-ui/assets/*_cart.svg and *_detail.svg) at their real sizes, with every face
+# finished: front (label well, mouldings), back (screws, back sticker, moulded text), sides
+# (seam, thickness), top and bottom (the edge connector's gold fingers on the board).
+# Exec'd inside carts.py, so its helpers (prism, flat, rr, fillet, text, principled) are here.
+#
+# The plastic is a neutral grey ('tint plastic'): Slot colours it per game at run time
+# (shell.rs shell_for), so one render serves every plastic. Each model's frame_box is its SVG
+# viewBox, so the render lines up pixel for pixel with the drawn cart it replaces.
+
+def _map(vw, vh, kx, ky):
+    def f(x, y):
+        return ((x - vw / 2.0) * kx, (vh - y) * ky)
+    return f
+
+def _box(f, x0, y0, x1, y1, r):
+    a, b = f(x0, y1); c, d = f(x1, y0)
+    return rr(min(a, c), min(b, d), max(a, c), max(b, d), r)
+
+def _pts(f, pts):
+    return [f(x, y) for x, y in pts]
+
+def _circle(x, y, r, seg=10):
+    return rr(x - r, y - r, x + r, y + r, r * 0.999)
+
+def _rev(p):
+    return list(p)[::-1]
+
+class _Mats:
+    def __init__(self, m):
+        self.tint = principled('tint plastic', (0.40, 0.40, 0.40), rough=0.42, bump=0.05)
+        self.steel = principled('screw steel', (0.50, 0.53, 0.60), rough=0.28, metal=1.0)
+        self.hole = principled('screw well', (0.012, 0.012, 0.014), rough=0.7)
+        self.pcb = principled('pcb green', (0.03, 0.16, 0.06), rough=0.45, coat=0.4)
+        self.gold = m.gold
+        self.cream = principled('sticker cream', (0.80, 0.77, 0.66), rough=0.5)
+        self.ink = principled('sticker ink', (0.10, 0.08, 0.06), rough=0.6)
+        self.paper = m.paper
+
+def _screw(M, x, y, zb, r=1.9, bit='gamebit'):
+    """A screw in the back (outer face at zb, facing -z)."""
+    prism('screwwell', _circle(x, y, r * 1.45), zb - 0.04, zb + 0.4, M.hole, bevel=0.1)
+    prism('screw', _circle(x, y, r), zb - 0.30, zb + 0.2, M.steel, bevel=0.22)
+    if bit == 'phillips':
+        for a in (0, 90):
+            c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+            L = r * 0.62; w = r * 0.13
+            q = [(x - c * L - s_ * w, y - s_ * L + c * w), (x + c * L - s_ * w, y + s_ * L + c * w),
+                 (x + c * L + s_ * w, y + s_ * L - c * w), (x - c * L + s_ * w, y - s_ * L - c * w)]
+            prism('slot', q, zb - 0.34, zb - 0.29, M.hole, bevel=0.0)
+    elif bit == 'tri':
+        for a in (90, 210, 330):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            w = r * 0.16; L = r * 0.75
+            q = [(x + c * 0.0 - s * w, y + s * 0.0 + c * w), (x + c * L - s * w, y + s * L + c * w),
+                 (x + c * L + s * w, y + s * L - c * w), (x + s * w, y - c * w)]
+            prism('slot', q, zb - 0.34, zb - 0.29, M.hole, bevel=0.0)
+    else:
+        prism('slot', _circle(x, y, r * 0.42), zb - 0.34, zb - 0.29, M.hole, bevel=0.0)
+
+_TEX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'textures')
+
+def _printed(path):
+    m = principled('sticker print ' + os.path.basename(path), (1, 1, 1), rough=0.45, coat=0.15)
+    nt = m.node_tree; b = [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]
+    tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(path, check_existing=True)
+    tex.interpolation = 'Cubic'; tex.extension = 'EXTEND'
+    nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
+    return m
+
+def _sticker(M, x0, y0, x1, y1, zb, lines=7, title=True):
+    """A printed back sticker on the outer face zb (facing -z). cart3d: real printed wording
+    (tools/cart3d/textures/back_*.png, generic text, no logos) instead of ink bars."""
+    prism('sticker', rr(x0, y0, x1, y1, 0.8), zb - 0.10, zb + 0.05, M.cream, bevel=0.03)
+    w, h = x1 - x0, y1 - y0; a = w / h
+    tex = 'back_wide.png' if a > 1.35 else ('back_tall.png' if a < 0.85 else 'back_square.png')
+    ins = min(w, h) * 0.035; z = zb - 0.115
+    me = bpy.data.meshes.new('sticker_print')
+    me.from_pydata([(x0 + ins, y0 + ins, z), (x1 - ins, y0 + ins, z), (x1 - ins, y1 - ins, z), (x0 + ins, y1 - ins, z)], [], [(0, 3, 2, 1)])
+    uv = me.uv_layers.new(name='UVMap')
+    # seen from behind, +x is the viewer's left
+    for li, (u, v) in enumerate(((1, 0), (1, 1), (0, 1), (0, 0))):
+        uv.data[li].uv = (u, v)
+    me.materials.append(_printed(os.path.join(_TEX, tex)))
+    ob = bpy.data.objects.new('sticker_print', me); bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+def etext(s, size, x, y, z, depth, mat, **kw):
+    """Moulded lettering: bevelled, so its edges catch the light as raised plastic letters do."""
+    ob = text(s, size, x, y, z, depth, mat, **kw)
+    ob.data.bevel_depth = min(0.2, depth * 0.45); ob.data.bevel_resolution = 2
+    return ob
+
+def _back_text(s, size, x, y, zb, mat, depth=0.35):
+    ob = etext(s, size, x, y, zb - depth, depth, mat)
+    ob.rotation_euler.y = math.pi
+    return ob
+
+def _connector(M, x0, x1, hn, zpcb, pins, both=False):
+    """The board's edge in the open bottom of the shell: green board, gold fingers."""
+    t = 1.2 if both else 0.8
+    prism('pcb', rr(x0 - 1.0, 0.5, x1 + 1.0, hn + 5.0, 0.3), zpcb - t, zpcb, M.pcb, bevel=0.05)
+    pitch = (x1 - x0) / pins
+    for i in range(pins):
+        x = x0 + (i + 0.5) * pitch
+        prism('pin', rr(x - pitch * 0.32, 0.75, x + pitch * 0.32, hn - 0.3, 0.08), zpcb - t - 0.03, zpcb - t + 0.01, M.gold, bevel=0.0)
+        if both:
+            prism('pin', rr(x - pitch * 0.32, 0.75, x + pitch * 0.32, hn - 0.3, 0.08), zpcb - 0.01, zpcb + 0.03, M.gold, bevel=0.0)
+
+# ------------------------------------------------------------------ Game Boy (DMG / dual / GBC)
+def _gb(m, rounded):
+    M = _Mats(m)
+    VW, VH = 240.0, 259.0
+    k = 57.0 / 227.0                                   # 57 x 65 x 7.7 mm
+    f = _map(VW, VH, k, k)
+    T = 7.7; zs = -T * 0.55                            # the seam: front half is the deeper one
+    if rounded:
+        # gbc_cart.svg: the top corners are 18-unit arcs, the bottom ones 4.3 x 3.4
+        outline = _pts(f, [(6.5, 259), (233.5, 259), (233.5, 0), (6.5, 0)])
+        out = fillet(outline, [0.95, 0.95, 18 * k, 18 * k])
+    else:
+        outline = _pts(f, [(6.5, 2.4), (6.5, 255.6), (10.8, 259), (229.2, 259), (233.5, 255.6), (233.5, 16.5),
+                           (228.7, 11.5), (213.9, 11.5), (213.1, 10.7), (213.1, 4), (208.9, 0), (9.8, 0)])
+        out = fillet(outline, [0.8, 1.0, 0, 0, 1.0, 1.2, 0.3, 0.2, 0.3, 1.0, 0, 0.8])
+    # front half, then the face plate carrying the label well, logo oval and arrow as holes
+    prism('front', out, zs, -0.5, M.tint, bevel=0.55)
+    lab = (35.28, 75.37, 204.96, 224.8)                # gb_label_panel of the viewBox
+    well = _box(f, lab[0] - 2.2, lab[1] - 2.2, lab[2] + 2.2, lab[3] + 2.2, 0.9)
+    oval = _box(f, 33.2, 16, 206.8, 64, 24 * k * 0.999) if not rounded else None
+    arrow = _pts(f, [(101.5, 230.3), (138.5, 230.3), (120, 251.8)])
+    holes = [_rev(well), _rev(arrow)] + ([_rev(oval)] if oval else [])
+    prism('face', out, -0.55, 0.0, M.tint, bevel=0.35, holes=holes)
+    flat('label', _box(f, *lab, 0.7), -0.42, m.paper)
+    if oval:
+        etext('Nintendo', 3.6, f(80, 40)[0], f(80, 40)[1], -0.55, 0.5, M.tint, font=FONT)
+        etext('GAME BOY', 3.4, f(150, 40)[0], f(150, 40)[1], -0.55, 0.5, M.tint)
+    else:
+        etext('GAME BOY COLOR', 3.3, f(120, 38)[0], f(120, 38)[1], -0.05, 0.45, M.tint)
+        # the raised arch that follows the rounded top
+        prism('arch', _box(f, 24.5, 8.6, 215.5, 14.2, 0.6), 0.0, 0.6, M.tint, bevel=0.32)
+    # grip ridges either side of the top
+    rows = (20.7, 28.48, 36.25, 44.03, 51.8)
+    for i, y in enumerate(rows):
+        if rounded:
+            xl = 13.5
+        else:
+            xl = (35.86, 30.94, 29.19, 30.94, 35.86)[i]
+        prism('ridge', _box(f, 6.5, y, xl, y + 5.95, 0.4), 0.0, 0.5, M.tint, bevel=0.18)
+        prism('ridge', _box(f, VW - xl, y, 233.5, y + 5.95, 0.4), 0.0, 0.5, M.tint, bevel=0.18)
+    if not rounded:
+        for x in (12.82, 224.93):
+            prism('cut', _box(f, x, 111.3, x + 2.25, 257.8, 0.25), -0.56, -0.53, M.hole, bevel=0.0)
+    # back half: open at the bottom over the fingers, so the board shows from behind and below
+    bx0, bx1 = f(32, 0)[0], f(208, 0)[0]
+    hn = 6.0
+    back = fillet(outline, 0) if False else out
+    notch = [(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)]
+    prism('back', out, -T, zs, M.tint, bevel=0.55, holes=[_rev(fillet(notch, [0.5, 0.5, 0.8, 0.8]))])
+    _connector(M, bx0 + 1.6, bx1 - 1.6, hn, zs + 0.0, 32)
+    # back mouldings: the screw near the bottom, Nintendo and MADE IN JAPAN, a small sticker
+    _screw(M, 0.0, 12.0, -T, r=1.7)
+    _back_text('Nintendo', 4.2, 0.0, 56.0, -T, M.tint)
+    _back_text('MADE IN JAPAN', 2.0, 0.0, 19.0, -T, M.tint, depth=0.25)
+    _sticker(M, -17.0, 26.0, 17.0, 46.0, -T, lines=6)
+    for i in range(4):                                  # grip lines at the top of the back
+        prism('bridge', rr(-24.0, 59.0 + i * 1.3, 24.0, 59.6 + i * 1.3, 0.2), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    return dict(view_tilt=0, size_mm=(57.0, 65.0, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+                frame_box=(fx0, fy0, fx1, fy1), tint=True,
+                notes=('GBC-only Game Pak (rounded top)' if rounded else 'Game Boy Game Pak, notched corner') +
+                      ' 57 x 65 x 7.7 mm, from Slot\'s own outline; 3.8 mm GameBit screw at the bottom of the back, '
+                      'MADE IN JAPAN, back sticker, 32 fingers on the board seen through the open bottom of the back.')
+
+def gb_classic(m): return _gb(m, False)
+def gbc_classic(m): return _gb(m, True)
+
+# ------------------------------------------------------------------ Game Boy Advance
+def gba_classic(m):
+    M = _Mats(m)
+    VW, VH = 240.0, 141.0
+    k = 57.5 / 240.0                                  # 57.5 x 35 x 8 mm (shoulders included)
+    f = _map(VW, VH, k, k)
+    T = 8.0; zs = -T * 0.55
+    # cart.svg: the top corners are ~12-unit round arcs
+    outline = _pts(f, [(0, 0), (0, 25.6), (3.9, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
+                       (233.5, 28.9), (236.1, 28.9), (240, 25.6), (240, 0)])
+    out = fillet(outline, [11.8 * k, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * k])
+    prism('front', out, zs, -0.5, M.tint, bevel=0.5)
+    lab = (32.4, 32.57, 210.0, 124.36)               # label_panel of the viewBox
+    well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
+    arrow = _pts(f, [(97.9, 127.2), (141.0, 127.2), (119.4, 136.6)])
+    prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow)])
+    flat('label', _box(f, *lab, 0.5), -0.42, m.paper)
+    # the crescent grip along the top edge
+    arc = []
+    for i in range(21):
+        t = i / 20.0; x = 33.0 + (207.0 - 33.0) * t; y = 22.4 - 15.0 * math.sin(math.pi * t)
+        arc.append(f(x, y))
+    for i in range(20, -1, -1):
+        t = i / 20.0; x = 33.0 + (207.0 - 33.0) * t; y = 22.4 - 11.0 * math.sin(math.pi * t) + 0.4
+        arc.append(f(x, y))
+    prism('crescent', arc, 0.0, 0.45, M.tint, bevel=0.15)
+    etext('GAME BOY ADVANCE', 1.9, f(120, 18.5)[0], f(120, 18.5)[1], -0.05, 0.42, M.tint, spacing=1.05)
+    bx0, bx1 = f(40, 0)[0], f(200, 0)[0]; hn = 4.5
+    notch = [(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)]
+    prism('back', out, -T, zs, M.tint, bevel=0.5, holes=[_rev(fillet(notch, [0.4, 0.4, 0.6, 0.6]))])
+    _connector(M, bx0 + 1.4, bx1 - 1.4, hn, zs, 32)
+    _screw(M, 0.0, 22.5, -T, r=1.5, bit='tri')
+    _back_text('Nintendo', 3.4, 0.0, 29.6, -T, M.tint)
+    _sticker(M, -21.0, 6.4, 21.0, 18.5, -T, lines=4)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    return dict(view_tilt=0, size_mm=(57.5, 35.0, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+                frame_box=(fx0, fy0, fx1, fy1), tint=True,
+                notes='GBA Game Pak 57.5 x 35 x 8 mm with its top shoulders; crescent grip, tri-wing screw and back sticker, '
+                      '32 fingers on the board behind the open bottom of the back.')
+
+# ------------------------------------------------------------------ NES / Famicom
+def nes_classic(m):
+    M = _Mats(m)
+    VW, VH = 240.0, 288.0
+    kx, ky = 120.6 / 240.0, 133.0 / 288.0            # 120.6 x 133 x 17.5 mm
+    f = _map(VW, VH, kx, ky)
+    T = 17.5; zc = -T / 2.0
+    outline = _pts(f, [(0, 2.5), (22, 2.5), (22, 0), (218, 0), (218, 2.5), (240, 2.5), (240, 263), (236, 265), (236, 288),
+                       (4, 288), (4, 265), (0, 263)])
+    out = fillet(outline, [0.6, 0.2, 0.3, 0.3, 0.2, 0.6, 0.6, 0.3, 1.0, 1.0, 0.3, 0.6])
+    # the slot along the bottom between the halves, the board in it, fingers on both faces
+    bx0, bx1 = f(10, 0)[0], f(230, 0)[0]; hn = 9.0
+    core = [p for p in out]
+    prism('front', out, zc + 1.6, -0.6, M.tint, bevel=0.9)
+    prism('core', out, zc - 1.6, zc + 1.6, M.tint, bevel=0.2,
+          holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 1.6, M.tint, bevel=0.9)
+    _connector(M, bx0 + 2.0, bx1 - 2.0, hn, zc + 0.6, 36, both=True)
+    # face: grip panel with its ribs on the left, label well open over the top, arrow
+    lab = (93.2, 1.15, 207.8, 193.8)                  # nes_label_panel of the viewBox
+    face = _pts(f, [(0, 2.5), (22, 2.5), (22, 0), (91, 0), (91, 196), (210, 196), (210, 0), (218, 0), (218, 2.5), (240, 2.5),
+                    (240, 263), (236, 265), (236, 288), (4, 288), (4, 265), (0, 263)])
+    arrow = _pts(f, [(113, 205), (131, 205), (122, 218)])
+    prism('face', fillet(face, 0.3), -0.65, 0.0, M.tint, bevel=0.3, holes=[_rev(arrow)])
+    flat('label', _box(f, *lab, 0.4), -0.55, m.paper)
+    for x in (35.5, 89.0):
+        prism('groove', _box(f, x, 2.0, x + 1.6, 286.0, 0.2), -0.66, -0.62, M.hole, bevel=0.0)
+    for i in range(29):
+        y = 6.0 + i * 9.5
+        prism('rib', _box(f, 38.5, y, 87.5, y + 2.4, 0.3), 0.0, 0.7, M.tint, bevel=0.25)
+    # top spine: the end-label recess
+    (tx0, _), (tx1, _) = f(30, 0), f(210, 0)
+    top = Matrix(((1, 0, 0, 0), (0, 0, 1, f(0, 0)[1] + 0.01), (0, -1, 0, zc), (0, 0, 0, 1)))
+    prism('spine', rr(tx0, -5.6, tx1, 5.6, 0.6), -0.2, 0.06, M.cream, bevel=0.04, mw=top)
+    prism('ink', rr(tx0 + 6, -1.0, tx0 + 55, 1.2, 0.2), 0.06, 0.08, M.ink, bevel=0.0, mw=top)
+    # back: big warning sticker, three GameBit screws (bottom corners and centre), mouldings
+    _sticker(M, -44.0, 66.0, 44.0, 120.0, -T, lines=9)
+    for x, y in ((-52.0, 24.0), (52.0, 24.0), (0.0, 46.0)):
+        _screw(M, x, y, -T, r=2.3)
+    _back_text('Nintendo', 7.0, 0.0, 58.0, -T, M.tint)
+    _back_text('MADE IN JAPAN', 2.8, 0.0, 16.0, -T, M.tint, depth=0.25)
+    for i in range(6):
+        prism('bridge', rr(-30.0, 26.0 + i * 3.0, 30.0, 27.2 + i * 3.0, 0.3), -T - 0.4, -T + 0.2, M.tint, bevel=0.15)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    return dict(view_tilt=0, size_mm=(120.6, 133.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
+                frame_box=(fx0, fy0, fx1, fy1), tint=True,
+                notes='NES Game Pak 120.6 x 133 x 17.5 mm (3-screw: GameBit screws at the bottom corners and centre of '
+                      'the back), ribbed grip, label well open over the top, end label on the spine, 72 fingers.')
+
+def famicom_classic(m):
+    M = _Mats(m)
+    VW, VH = 240.0, 288.0
+    kx = 108.0 / 216.0; ky = 70.6 / 141.5               # 108 x 70.6 x 17 mm, standing on the NES foot
+    f = _map(VW, VH, kx, ky)
+    T = 17.0; zc = -T / 2.0
+    outline = _pts(f, [(20.5, 146.5), (219.5, 146.5), (228, 155), (228, 270.7), (219.9, 270.7), (219.9, 288), (20.1, 288), (20.1, 270.7), (12, 270.7), (12, 155)])
+    out = fillet(outline, [1.2, 1.2, 0.8, 0.4, 0.3, 0.8, 0.8, 0.3, 0.4, 0.8])
+    bx0, bx1 = f(26, 0)[0], f(214, 0)[0]; hn = 7.0
+    prism('front', out, zc + 1.5, -0.5, M.tint, bevel=0.9)
+    prism('core', out, zc - 1.5, zc + 1.5, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 1.5, M.tint, bevel=0.9)
+    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 30, both=True)
+    lab = (27.1, 160.7, 212.9, 256.9)
+    prism('face', out, -0.55, 0.0, M.tint, bevel=0.3, holes=[_rev(_box(f, lab[0] - 1.6, lab[1] - 1.6, lab[2] + 1.6, lab[3] + 1.6, 0.8))])
+    flat('label', _box(f, *lab, 0.6), -0.45, m.paper)
+    for side in (-1, 1):                               # finger grips moulded in the sides
+        for i in range(7):
+            y = f(0, 168 + i * 13)[1]
+            x = f(12 if side < 0 else 228, 0)[0]
+            prism('grip', rr(x - 0.8, y - 0.6, x + 0.8, y + 0.6, 0.3), -T + 2.5, -2.5, M.tint, bevel=0.2)
+    _back_text('Nintendo', 5.0, 0.0, f(0, 196)[1], -T, M.tint)
+    _back_text('MADE IN JAPAN', 2.4, 0.0, f(0, 252)[1], -T, M.tint, depth=0.25)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    return dict(view_tilt=0, size_mm=(108.0, 70.6, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
+                frame_box=(fx0, fy0, fx1, fy1), tint=True,
+                notes='Famicom cassette 108 x 70.6 x 17 mm on the NES cart\'s foot (as Slot draws it), clipped shell with no '
+                      'screws, side grips, 60 fingers.')
+
+# ------------------------------------------------------------------ SNES (US / PAL-Super Famicom)
+def snes_classic(m):
+    M = _Mats(m)
+    VW, VH = 240.0, 157.0
+    k = 120.0 / 240.0                                  # 120 x 78.5 x 20 mm
+    f = _map(VW, VH, k, k)
+    T = 20.0; zc = -T / 2.0
+    outline = _pts(f, [(39, 0), (201, 0), (203, 2), (203, 6), (237, 6), (240, 9), (240, 151), (237, 154), (203, 154), (203, 157),
+                       (37, 157), (37, 154), (3, 154), (0, 151), (0, 9), (3, 6), (37, 6), (37, 2)])
+    out = fillet(outline, [0.6, 0.6, 0.3, 0.3, 0.8, 0.8, 0.8, 0.8, 0.3, 0.2, 0.2, 0.3, 0.8, 0.8, 0.8, 0.8, 0.3, 0.3])
+    bx0, bx1 = f(48, 0)[0], f(192, 0)[0]; hn = 8.0
+    prism('front', out, zc + 1.6, -0.6, M.tint, bevel=1.0)
+    prism('core', out, zc - 1.6, zc + 1.6, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 1.6, M.tint, bevel=1.0)
+    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True)
+    lab = (47.0, 0.5, 191.3, 66.7)                     # snes_label_panel of the viewBox
+    face = _pts(f, [(37, 2), (39, 0), (44.8, 0), (44.8, 68.9), (193.5, 68.9), (193.5, 0), (201, 0), (203, 2), (203, 6), (237, 6), (240, 9),
+                    (240, 151), (237, 154), (203, 154), (203, 157), (37, 157), (37, 154), (3, 154), (0, 151), (0, 9), (3, 6), (37, 6)])
+    lower = _box(f, 44.8, 93.6, 193.5, 156.0, 0.6)
+    prism('face', fillet(face, 0.3), -0.7, 0.0, M.tint, bevel=0.3, holes=[_rev(lower)])
+    flat('label', _box(f, *lab, 0.5), -0.48, m.paper)
+    for x in (36.0, 202.0):
+        prism('groove', _box(f, x, 6.5, x + 1.6, 153.5, 0.2), -0.71, -0.66, M.hole, bevel=0.0)
+    for y in (30.2, 55.4, 80.3, 105.2, 130.4):
+        for x0 in (1.0, 204.0):
+            prism('groove', _box(f, x0, y, x0 + 35.0, y + 1.5, 0.2), -0.71, -0.66, M.hole, bevel=0.0)
+    for x in (20.6, 216.5):                            # the two GameBit screws, front bottom corners
+        cx, cy = f(x, 142.5)
+        prism('screwwell', _circle(cx, cy, 2.3), -0.75, 0.02, M.hole, bevel=0.1)
+        prism('screw', _circle(cx, cy, 1.6), -0.8, -0.15, M.steel, bevel=0.2)
+        prism('slot', _circle(cx, cy, 0.7), -0.16, -0.12, M.hole, bevel=0.0)
+    # back: sticker, Nintendo, MADE IN JAPAN; the top's label fold carries on over the edge
+    _sticker(M, -30.0, 30.0, 30.0, 56.0, -T, lines=6)
+    _back_text('Nintendo', 5.6, 0.0, 66.0, -T, M.tint)
+    _back_text('MADE IN JAPAN', 2.4, 0.0, 20.0, -T, M.tint, depth=0.25)
+    for i in range(5):
+        prism('bridge', rr(-56.0, 60.0 + i * 2.6, -40.0, 61.0 + i * 2.6, 0.3), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
+        prism('bridge', rr(40.0, 60.0 + i * 2.6, 56.0, 61.0 + i * 2.6, 0.3), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    return dict(view_tilt=0, size_mm=(120.0, 78.5, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+                frame_box=(fx0, fy0, fx1, fy1), tint=True,
+                notes='US SNES Game Pak 120 x 78.5 x 20 mm: grooved wings, GameBit screws in the front bottom corners, '
+                      'label well open over the top, finger recess, 62 fingers.')
+
+def snes_pal_classic(m):
+    M = _Mats(m)
+    VW, VH = 240.0, 157.0
+    k = 110.0 / 220.0
+    f = _map(VW, VH, k, k)
+    T = 20.0; zc = -T / 2.0
+    outline = _pts(f, [(45.2, 0), (194.9, 0), (194.9, 2), (224, 2), (230, 8), (230, 151), (224, 157), (16, 157), (10, 151), (10, 8), (16, 2), (45.2, 2)])
+    out = fillet(outline, [0.4, 0.4, 0.4, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 0.4])
+    bx0, bx1 = f(40, 0)[0], f(200, 0)[0]; hn = 8.0
+    prism('front', out, zc + 1.6, -0.6, M.tint, bevel=1.4)
+    prism('core', out, zc - 1.6, zc + 1.6, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 1.6, M.tint, bevel=1.4)
+    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True)
+    lab = (29.5, 10.5, 210.8, 72.5)
+    prism('face', out, -0.7, 0.0, M.tint, bevel=0.5, holes=[_rev(_box(f, lab[0] - 1.8, lab[1] - 1.8, lab[2] + 1.8, lab[3] + 1.8, 1.2)),
+                                                            _rev(_box(f, 92.0, 118.0, 148.0, 156.0, 6.0))])
+    flat('label', _box(f, *lab, 1.0), -0.48, m.paper)
+    for i in range(6):                                 # the moulded grip lines below the label
+        y = 88.0 + i * 5.0
+        prism('rib', _box(f, 30.0, y, 210.0, y + 1.4, 0.4), 0.0, 0.4, M.tint, bevel=0.15)
+    _sticker(M, -28.0, 28.0, 28.0, 52.0, -T, lines=6)
+    _back_text('Nintendo', 5.4, 0.0, 62.0, -T, M.tint)
+    _back_text('MADE IN JAPAN', 2.4, 0.0, 18.0, -T, M.tint, depth=0.25)
+    for x in (-38.0, 38.0):
+        _screw(M, x, 14.0, -T, r=2.0)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    return dict(view_tilt=0, size_mm=(110.0, 78.5, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+                frame_box=(fx0, fy0, fx1, fy1), tint=True,
+                notes='PAL / Super Famicom cassette: rounder, label well across the top, grip lines and finger recess below, '
+                      'screws on the back, 62 fingers.')
+
+# ------------------------------------------------------------------ PlayStation disc
+def ps1_disc(m):
+    M = _Mats(m)
+    R = 60.0; T = 1.2
+    black = principled('ps1 data side', (0.008, 0.008, 0.01), rough=0.08, coat=0.6)
+    clear = principled('hub clear', (0.55, 0.57, 0.60), rough=0.15)
+    ring = principled('hub ring', (0.30, 0.31, 0.33), rough=0.3)
+    hole = _circle(0, 0, 7.5)
+    # the black data side (the back), the disc body, the clear hub, and the printed face
+    prism('disc', _circle(0, 0, R), -T, -0.05, black, bevel=0.25, holes=[_rev(hole)])
+    prism('hub', _circle(0, 0, 17.0), -T - 0.02, 0.02, clear, bevel=0.1, holes=[_rev(hole)])
+    prism('stack', _circle(0, 0, 11.5), -T - 0.08, 0.08, ring, bevel=0.06, holes=[_rev(_circle(0, 0, 10.6))])
+    # the print: a ring from the hub to the rim (art laid over the whole square of the disc)
+    pts = _circle(0, 0, 59.3)
+    lab = flat('label', pts, 0.0, m.paper)
+    # punch the hub out of the label: a holed curve, done by a second spline
+    sp = lab.data.splines.new('POLY'); inner = _circle(0, 0, 17.6); sp.points.add(len(inner) - 1)
+    for i, p in enumerate(inner[::-1]):
+        sp.points[i].co = (p[0], p[1], 0, 1)
+    sp.use_cyclic_u = True
+    return dict(view_tilt=0, size_mm=(120.0, 120.0, T), label_mm=(118.6, 118.6),
+                frame_box=(-R, -R, R, R), tint=False,
+                notes='PlayStation CD 120 x 1.2 mm: printed face from the hub to the rim, clear hub with its stacking ring, '
+                      'the black data side on the back.')
+
+CARTS.update(gb=gb_classic, gbc=gbc_classic, gba=gba_classic, nes=nes_classic, famicom=famicom_classic,
+             snes=snes_classic, snes_pal=snes_pal_classic, ps1=ps1_disc)

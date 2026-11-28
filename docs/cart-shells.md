@@ -20,7 +20,8 @@ assets/carts/<sys>/meta.toml    required  the label window
 
 `<sys>` is the short name, not the folder on the card. The shells are Blender
 renders (parametric models built from measured cart sizes and label specs; the
-scripts and .blend files live in `~/Projects/slot-cart-renders` on the build Mac),
+scripts live in `tools/cart3d/` and the saved models in `assets-src/carts/`, see
+"cart3d" below),
 downscaled from 960 px masters to 360 px wide, the width of the drawn GBA and SNES
 carts, or narrower for a tall cart: none is taller than the NES cart (331 px), so a Sega
 Card or a HuCard leaves the top of the screen clear. Seated in the slot, a tall cart is
@@ -43,7 +44,7 @@ likewise no taller than the NES cart.
 | `Games/A800` | `a800` | 5.25" floppy (every Atari 800 game, disk or not; below) | 331 × 331 | 28, 19, 261, 86 |
 | `Games/VECTREX` | `vectrex` | Vectrex console, switched off (the screen is the label window) | 224 × 331 | 27, 25, 170, 192 |
 | `Games/32X` | `s32x` | Sega 32X cart (Genesis shape, its own top) | 360 × 247 | 60, 9, 240, 197 |
-| `Games/N64` | `n64` | Nintendo 64 Game Pak (rectangular, straight sides and connector edge, ridged rounded top) | 360 × 239 | 98, 40, 164, 167 |
+| `Games/N64` | `n64` | Nintendo 64 Game Pak (cart3d v2: arched top, label well with its arched top, vertical grip lines, corner scoops; back with two polished GameBit screws and printed sticker; seen 12° from above) | 360 × 247 | 99, 31, 162, 182 |
 | `Games/NDS` | `nds` | DS game card | 350 × 331 | 19, 44, 312, 270 |
 | `Games/PSP` | `psp` | UMD (the disc's whole face is the label) | 336 × 331 | 25, 22, 286, 287 |
 
@@ -98,6 +99,26 @@ expect, the d-pad is the left stick (on PSP, holding L2 gives the d-pad back).
 `assets/carts/sms/cart-variant/` holds the Master System cartridge (title strip
 label) in the same format. It is not built in; swap it with the files above it to
 use the cartridge instead of the card.
+
+## cart3d: rendering every shell
+
+`tools/cart3d/` renders every shelf face and insert turn in one look: a studio light rig
+(key from the upper left, a grazing top light, a back light for the turn's far side, an
+overhead sweep for long reflections), polished nickel screws, printed back stickers
+(`textures/`, generic wording, no logos or game art), and a shelf view that looks down on
+deep carts (`look.py` `TILT`: N64, Genesis and 32X 12°; the Atari and Coleco carts 10°; thin
+cards, the disc, the floppy, the marquee and the `model-*` dirs square-on, so the `model-*`
+renders still land on the boxes `cart.rs` draws).
+
+    CART3D_PY=<python with Pillow, numpy, pypng> tools/cart3d/run.sh n64 md model-snes ...
+
+For each system that is `shelf.py` (Blender: the shelf passes), `post.py` (the files above),
+`turn.py` (Blender: the 64 turn frames) and `pack_turn.py` (`insert/`). `n64.py` is the N64
+model; the rest are `legacy/carts.py`, `carts_classic.py` and `carts_backs.py` (the models
+first made in `~/Projects/slot-cart-renders`, now kept here). `hero.py` renders 3/4 beauty
+shots, front and back, for previews. Label art is never rendered into anything committed: the
+turn and shelf carry only the label's map, light and cover, and each game's own art is laid on
+at run time.
 
 ## `meta.toml`
 
