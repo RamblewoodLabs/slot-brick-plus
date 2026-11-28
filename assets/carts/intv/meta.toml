@@ -1,10 +1,10 @@
-# intv: cart3d model intellivision (tools/cart3d), seen 0 degrees from above.
-# Shell is 262x331 RGBA, downscaled from a 960 px master. Real cart 68.0x88.0 mm.
+# intv: cart3d model intellivision (tools/cart3d), seen -40 degrees from above.
+# Shell is 300x331 RGBA, downscaled from a 960 px master. Real cart 68.0x88.0 mm.
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
-x = 22
-y = 284
-w = 218
-h = 37
+x = 25
+y = 251
+w = 250
+h = 59
 rotation = 0.0
-aspect = 5.8919
+aspect = 4.2373

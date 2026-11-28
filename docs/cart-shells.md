@@ -106,7 +106,7 @@ use the cartridge instead of the card.
 (key from the upper left, a grazing top light, a back light for the turn's far side, an
 overhead sweep for long reflections), polished nickel screws, printed back stickers
 (`textures/`, generic wording, no logos or game art), and a shelf view that looks down on
-deep carts (`look.py` `TILT`: N64, Genesis and 32X 12°; the Atari and Coleco carts 10°; thin
+deep carts (`look.py` `TILT`: N64, Genesis and 32X 12°; the Atari and Coleco carts 10°; the Intellivision turned 40° to show its sloped end label, as before; thin
 cards, the disc, the floppy, the marquee and the `model-*` dirs square-on, so the `model-*`
 renders still land on the boxes `cart.rs` draws).
 

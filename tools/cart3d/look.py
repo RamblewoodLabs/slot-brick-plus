@@ -6,7 +6,8 @@ from mathutils import Vector
 # degrees the shelf looks down on each shelf face; 0 keeps a face square-on (thin cards, the
 # disc, the marquee, the floppy, and the model-* dirs, which are framed to cart.rs's boxes)
 TILT = {'n64': 12, 'md': 12, 's32x': 12, 'a2600': 10, 'a7800': 10, 'a5200': 10, 'coleco': 10,
-        'gg': 8, 'nds': 6, 'vectrex': 8, 'lynx': 6}
+        'gg': 8, 'nds': 6, 'vectrex': 8, 'lynx': 6,
+        'intv': -40}  # Intellivision: its only label is on the 45-degree sloped end; turn that end to the camera
 
 def rig(sc, strength=1.0):
     for o in [o for o in sc.objects if o.type == 'LIGHT']:
