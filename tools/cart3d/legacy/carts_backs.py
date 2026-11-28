@@ -128,8 +128,13 @@ def _dress(name, info):
         prism('cord', rr(cx - 2.6, cy - 30, cx + 2.6, cy + 2.6, 2.55), zb - 6.5, zb - 1.3, M.hole, bevel=1.2)
     if spec.get('window'):
         u, v, hw, hh = spec['window']
-        prism('readwin', rr(X(u - hw), Y(v - hh), X(u + hw), Y(v + hh), w * hw * 0.9), zb - 0.05, zb + 0.6,
-              principled('umd data side', (0.30, 0.30, 0.34), rough=0.08, metal=0.8, coat=0.5), bevel=0.15)
+        # the disc's data side seen through the window: satin aluminium
+        # in a dark rim, so it reads as a disc and not a grey patch
+        dm = principled('umd data side', (0.52, 0.52, 0.57), rough=0.14, metal=1.0, coat=0.6)
+        r = w * hw * 0.9
+        prism('readrim', rr(X(u - hw) - 0.8, Y(v - hh) - 0.8, X(u + hw) + 0.8, Y(v + hh) + 0.8, r + 0.8), zb - 0.14, zb + 0.6,
+              M.hole, bevel=0.2, holes=[_rev(rr(X(u - hw), Y(v - hh), X(u + hw), Y(v + hh), r))])
+        prism('readwin', rr(X(u - hw), Y(v - hh), X(u + hw), Y(v + hh), r), zb - 0.07, zb + 0.6, dm, bevel=0.05)
     if spec.get('seams'):
         for (a0, b0, a1, b1) in ((0.0, 0.0, 0.13, 1.0), (0.87, 0.0, 1.0, 1.0), (0.13, 0.0, 0.87, 0.12)):
             prism('flap', rr(x0 + a0 * w + 0.3, y0 + b0 * h + 0.3, x0 + a1 * w - 0.3, y0 + b1 * h - 0.3, 0.4), zb - 0.12, zb + 0.02, mat, bevel=0.06)

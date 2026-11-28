@@ -320,9 +320,10 @@ def snes_classic(m):
             prism('groove', _box(f, x0, y, x0 + 35.0, y + 1.5, 0.2), -0.71, -0.66, M.hole, bevel=0.0)
     for x in (20.6, 216.5):                            # the two GameBit screws, front bottom corners
         cx, cy = f(x, 142.5)
-        prism('screwwell', _circle(cx, cy, 2.3), -0.75, 0.02, M.hole, bevel=0.1)
-        prism('screw', _circle(cx, cy, 1.6), -0.8, -0.15, M.steel, bevel=0.2)
-        prism('slot', _circle(cx, cy, 0.7), -0.16, -0.12, M.hole, bevel=0.0)
+        # a dark ring round a polished head sitting just under the face, with the GameBit socket and pin
+        prism('screwwell', _circle(cx, cy, 2.3), -0.75, 0.05, M.hole, bevel=0.1, holes=[_rev(_circle(cx, cy, 1.75))])
+        prism('screw', _circle(cx, cy, 1.7), -0.8, 0.12, M.steel, bevel=0.25)
+        prism('slot', _circle(cx, cy, 0.95), 0.10, 0.135, M.hole, bevel=0.0, holes=[_rev(_circle(cx, cy, 0.45))])
     # back: sticker, Nintendo, MADE IN JAPAN; the top's label fold carries on over the edge
     _sticker(M, -30.0, 30.0, 30.0, 56.0, -T, lines=6)
     _back_text('Nintendo', 5.6, 0.0, 66.0, -T, M.tint)
