@@ -61,8 +61,9 @@ BACKS = {
     # (tg16: the HuCard's turn shows its label on the back, export_anim.py, so its back stays clear)
     'atari2600': dict(text=[('ATARI', 0.07, 0.62)], lines=(0.52, 5, 0.40), sticker=None, ribs=(0.95, 6),
                       screws=[(-0.30, 0.10), (0.30, 0.10)], mouth=(0.55, 0.35, 12, 2)),
+    # (no mouth: its board edge is at the far end from the label, which the shelf looks at)
     'intellivision': dict(text=[('MATTEL ELECTRONICS', 0.06, 0.70)], lines=(0.58, 5, 0.45), sticker=(-0.2, 0.18, 0.2, 0.36),
-                          ribs=None, screws=[], mouth=(0.55, 0.40, 15, 2)),
+                          ribs=None, screws=[], mouth=None),
     'atarilynx': dict(text=[('ATARI', 0.10, 0.70)], lines=(0.55, 4, 0.45), sticker=None, ribs=(0.93, 3), screws=[], mouth=None),
     'atari7800': dict(text=[('ATARI', 0.07, 0.62)], lines=(0.52, 5, 0.40), sticker=(-0.22, 0.18, 0.22, 0.34),
                       ribs=(0.95, 6), screws=[(-0.30, 0.10), (0.30, 0.10)], mouth=(0.55, 0.35, 16, 2)),
