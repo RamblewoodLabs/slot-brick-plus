@@ -117,8 +117,11 @@ pub fn profile(dir: &str) -> Profile {
             photo_alt: photo([0.08, 0.12, 0.92, 0.80], [0.3, 0.88, 0.7, 0.95], 1.5),
             ..p("NES")
         },
+        // ScreenScraper's US SNES cart render (the whole front, 1.56 wide to 1 tall): the
+        // label is 82.5 x 37 mm, measured on the render at [0.2097, 0.0214, 0.7895, 0.42].
         "SNES" => Profile {
-            photo: photo([0.20, 0.008, 0.807, 0.432], [0.25, 0.47, 0.75, 0.55], 1.08),
+            photo: photo([0.21, 0.022, 0.789, 0.42], [0.25, 0.47, 0.75, 0.55], 1.564),
+            photo_alt: photo([0.20, 0.008, 0.807, 0.432], [0.25, 0.47, 0.75, 0.55], 1.08),
             ..p("SNES")
         },
         // The disc is the label: the scan is kept whole, cut round by the shelf.
