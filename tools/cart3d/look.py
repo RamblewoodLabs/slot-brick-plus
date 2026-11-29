@@ -63,20 +63,24 @@ def gbc_smoke(sc):
         b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
         if not b:
             continue
-        b.inputs['Base Color'].default_value = (0.04, 0.045, 0.055, 1)
+        # Light smoky-clear ABS, like the common clear GBC-only shells (Evan-Amos
+        # Nintendo-Game-Boy-Color-Cartridge.jpg): the green PCB and gold fingers
+        # read through the front. Dark "smoke black" is a valid variant, but the
+        # iconic look — and the one that was reading as "a little off" — is this.
+        b.inputs['Base Color'].default_value = (0.55, 0.60, 0.63, 1)
         if 'Transmission Weight' in b.inputs:
-            b.inputs['Transmission Weight'].default_value = 0.62
+            b.inputs['Transmission Weight'].default_value = 0.85
         elif 'Transmission' in b.inputs:
-            b.inputs['Transmission'].default_value = 0.62
+            b.inputs['Transmission'].default_value = 0.85
         if 'IOR' in b.inputs:
             b.inputs['IOR'].default_value = 1.49
         if 'Roughness' in b.inputs:
-            b.inputs['Roughness'].default_value = 0.16
+            b.inputs['Roughness'].default_value = 0.12
         if 'Coat Weight' in b.inputs:
-            b.inputs['Coat Weight'].default_value = 0.4
+            b.inputs['Coat Weight'].default_value = 0.55
         if 'Coat Roughness' in b.inputs:
-            b.inputs['Coat Roughness'].default_value = 0.08
+            b.inputs['Coat Roughness'].default_value = 0.06
         if 'Alpha' in b.inputs:
-            b.inputs['Alpha'].default_value = 0.92
+            b.inputs['Alpha'].default_value = 0.55
         if hasattr(m, 'blend_method'):
             m.blend_method = 'HASHED'

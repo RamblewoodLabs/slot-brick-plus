@@ -159,13 +159,18 @@ def _gb(m, rounded):
         _rl = [0.8, 1.0, 0, 0, 1.0, 1.2, 0.3, 0.2, 0.3, 1.0, 0, 0.8]
         outline = _pts(f, _ol)
         out = fillet(outline, _rl)
+    # front-bottom window over the gold fingers, as on a real DMG/GBC
+    # (Evan-Amos Nintendo-Game-Boy-Cartridge.jpg). Starts 0.3 mm above y=0 so the
+    # bevel cannot grow a lip below the cart (the earlier GB lip bug).
+    hn_front = 6.0
+    finger_win = _box(f, 20.0, VH - (hn_front / ky), 220.0, VH - (0.3 / ky), 0.3)
     # front half, then the face plate carrying the label well, logo oval and arrow as holes
-    prism('front', out, zs, -0.5, M.tint, bevel=0.55)
+    prism('front', out, zs, -0.5, M.tint, bevel=0.55, holes=[_rev(finger_win)])
     lab = (36.489, 76.936, 203.751, 223.234)            # 42 x 37 mm, centred on the old well
     well = _box(f, lab[0] - 2.2, lab[1] - 2.2, lab[2] + 2.2, lab[3] + 2.2, 0.9)
     oval = _box(f, 33.2, 16, 206.8, 64, 24 * ky * 0.999) if not rounded else None
     arrow = _pts(f, [(101.5, 230.3), (138.5, 230.3), (120, 251.8)])
-    holes = [_rev(well), _rev(arrow)] + ([_rev(oval)] if oval else [])
+    holes = [_rev(well), _rev(arrow), _rev(finger_win)] + ([_rev(oval)] if oval else [])
     prism('face', out, -0.55, 0.0, M.tint, bevel=0.35, holes=holes)
     flat('label', _box(f, *lab, 0.7), -0.42, m.paper)
     if oval:
@@ -224,11 +229,15 @@ def gba_classic(m):
     _rl = [11.8 * kx, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * kx]
     outline = _pts(f, _ol)
     out = fillet(outline, _rl)
-    prism('front', out, zs, -0.5, M.tint, bevel=0.5)
+    # front-bottom window over the gold fingers (Evan-Amos GBA cartridge).
+    # 0.3 mm above y=0 so the bevel cannot grow a lip below the cart.
+    hn_front = 5.0
+    finger_win = _box(f, 22.0, VH - (hn_front / ky), 218.0, VH - (0.3 / ky), 0.3)
+    prism('front', out, zs, -0.5, M.tint, bevel=0.5, holes=[_rev(finger_win)])
     lab = (35.20, 34.15, 207.20, 122.78)              # 43 x 22 mm
     well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
     arrow = _pts(f, [(97.9, 127.2), (141.0, 127.2), (119.4, 136.6)])
-    prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow)])
+    prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow), _rev(finger_win)])
     flat('label', _box(f, *lab, 0.5), -0.42, m.paper)
     # the crescent grip along the top edge
     arc = []
