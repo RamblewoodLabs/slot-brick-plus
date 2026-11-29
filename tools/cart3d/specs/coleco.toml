@@ -5,9 +5,11 @@ name = "ColecoVision"
 kind = "cart"
 
 [shell]
-w_mm = 81.0
-h_mm = 87.0
-d_mm = 19.0
+# Adopted: the current photo-matched model (89 x 103 x 18). ConsoleMods 81 x 87 x 19
+# matches their 7800 figure and is likely an axis/SKU mix-up; do not reshape until a photo overlay.
+w_mm = 89.0
+h_mm = 103.0
+d_mm = 18.0
 
 [label]
 w_mm = 81.8

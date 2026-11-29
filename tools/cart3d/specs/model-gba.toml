@@ -5,7 +5,8 @@ name = "Game Boy Advance"
 kind = "cart"
 
 [shell]
-w_mm = 57.0
+# Overall caliper width is the shoulders (sources: 57 body, 60–61 overall).
+w_mm = 60.0
 h_mm = 35.0
 d_mm = 8.0
 shoulder_w_mm = 60.0

@@ -5,8 +5,10 @@ name = "Atari 5200"
 kind = "cart"
 
 [shell]
-w_mm = 104.0
-h_mm = 112.0
+# Adopted 112 wide x 104 tall x 20: Reddit's 112 x 104, ConsoleMods 104 x 112 as swapped axes.
+# A landscape 85.73 mm label only fits the wider face.
+w_mm = 112.0
+h_mm = 104.0
 d_mm = 20.0
 
 [label]

@@ -48,3 +48,35 @@ def upgrade(sc):
             b.inputs['Metallic'].default_value = 1.0
         elif m.name.startswith('gold contacts'):
             b.inputs['Roughness'].default_value = 0.18
+
+
+def gbc_smoke(sc):
+    """Hero / preview only: typical GBC-only shells are smoky translucent plastic, not DMG grey.
+
+    Asset shelf renders keep the opaque 'tint plastic' so Slot can still tint per game.
+    """
+    for m in bpy.data.materials:
+        if not m.use_nodes:
+            continue
+        if not (m.name.startswith('tint') or 'tint plastic' in m.name):
+            continue
+        b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if not b:
+            continue
+        b.inputs['Base Color'].default_value = (0.04, 0.045, 0.055, 1)
+        if 'Transmission Weight' in b.inputs:
+            b.inputs['Transmission Weight'].default_value = 0.62
+        elif 'Transmission' in b.inputs:
+            b.inputs['Transmission'].default_value = 0.62
+        if 'IOR' in b.inputs:
+            b.inputs['IOR'].default_value = 1.49
+        if 'Roughness' in b.inputs:
+            b.inputs['Roughness'].default_value = 0.16
+        if 'Coat Weight' in b.inputs:
+            b.inputs['Coat Weight'].default_value = 0.4
+        if 'Coat Roughness' in b.inputs:
+            b.inputs['Coat Roughness'].default_value = 0.08
+        if 'Alpha' in b.inputs:
+            b.inputs['Alpha'].default_value = 0.92
+        if hasattr(m, 'blend_method'):
+            m.blend_method = 'HASHED'

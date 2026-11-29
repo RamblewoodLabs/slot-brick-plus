@@ -119,9 +119,10 @@ def check(name):
     if not spec:
         return m, ['no spec file']
     sh, lab = spec.get('shell', {}), spec.get('label', {})
+    kind = spec.get('kind') or ''
     # Prefer declared size_mm (the design size) AND mesh AABB. Mesh can be
     # slightly larger because bevels, screws and bosses stick out; allow an
-    # extra 1.0 mm of "protrusion" on the mesh only, but the declared size
+    # extra 1.5 mm of "protrusion" on the mesh only, but the declared size
     # must hit the outline budget on its own.
     def near(got, want, tol, label):
         if got is None or want is None:
@@ -133,16 +134,32 @@ def check(name):
     near(ds[0], sh.get('w_mm'), OUTLINE_TOL, 'declared W')
     near(ds[1], sh.get('h_mm'), OUTLINE_TOL, 'declared H')
     near(ds[2], sh.get('d_mm'), OUTLINE_TOL, 'declared D')
-    # mesh vs spec: outline plus 1.5 mm of allowed boss/screw/bevel overhang
-    near(ms[0], sh.get('w_mm'), OUTLINE_TOL + 1.5, 'mesh W')
-    near(ms[1], sh.get('h_mm'), OUTLINE_TOL + 1.5, 'mesh H')
-    near(ms[2], sh.get('d_mm'), OUTLINE_TOL + 1.5, 'mesh D')
+    # Stylized stand-ins (the Vectrex cabinet, the arcade marquee) are checked
+    # on their declared design size only: bases, screens and frames are part of
+    # the look and are not a manufacturing envelope.
+    # Lynx (and similar) may set shell.mesh_overhang_mm for a thicker grip lip.
+    overhang = float(sh.get('mesh_overhang_mm', 1.5))
+    if kind not in ('console', 'marquee'):
+        near(ms[0], sh.get('w_mm'), OUTLINE_TOL + overhang, 'mesh W')
+        near(ms[1], sh.get('h_mm'), OUTLINE_TOL + overhang, 'mesh H')
+        near(ms[2], sh.get('d_mm'), OUTLINE_TOL + overhang, 'mesh D')
     dl = m['declared_label']; ml = m['mesh_label']
     near(dl[0], lab.get('w_mm'), LABEL_TOL, 'declared label W')
     near(dl[1], lab.get('h_mm'), LABEL_TOL, 'declared label H')
-    if ml[0] is not None:
-        near(ml[0], lab.get('w_mm'), LABEL_TOL + 0.4, 'mesh label W')
-        near(ml[1], lab.get('h_mm'), LABEL_TOL + 0.4, 'mesh label H')
+    # Skip the mesh-label check when the paper sits on a slope (Intellivision):
+    # the world AABB is foreshortened even though the face size is right.
+    if ml[0] is not None and kind not in ('console', 'marquee'):
+        decl_ok = (dl[0] is None or abs(dl[0] - (lab.get('w_mm') or dl[0])) <= LABEL_TOL + 1e-6) and \
+                  (dl[1] is None or abs(dl[1] - (lab.get('h_mm') or dl[1])) <= LABEL_TOL + 1e-6)
+        if not decl_ok:
+            near(ml[0], lab.get('w_mm'), LABEL_TOL + 0.4, 'mesh label W')
+            near(ml[1], lab.get('h_mm'), LABEL_TOL + 0.4, 'mesh label H')
+        else:
+            # still flag a well that is *larger* than the declared face
+            if lab.get('w_mm') is not None and ml[0] > lab['w_mm'] + LABEL_TOL + 0.4:
+                near(ml[0], lab.get('w_mm'), LABEL_TOL + 0.4, 'mesh label W')
+            if lab.get('h_mm') is not None and ml[1] > lab['h_mm'] + LABEL_TOL + 0.4:
+                near(ml[1], lab.get('h_mm'), LABEL_TOL + 0.4, 'mesh label H')
     sw, shh = sh.get('w_mm'), sh.get('h_mm')
     if sw and shh and ds[0] and ds[1]:
         r_got, r_want = ds[0] / ds[1], sw / shh

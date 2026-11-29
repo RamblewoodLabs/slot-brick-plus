@@ -14,6 +14,8 @@ models={'md':'genesis','sms':'mastersystem_card','gg':'gamegear','arcade':'arcad
         'model-gb':'gb','model-gbc':'gbc','model-gba':'gba','model-nes':'nes','model-famicom':'famicom',
         'model-snes':'snes','model-snes-pal':'snes_pal','model-ps1':'ps1'}
 sc=reset(); look.rig(sc); sc.cycles.samples=24; m=M(); info=CARTS[models[name]](m); look.upgrade(sc)
+if name=='model-gbc':
+    look.gbc_smoke(sc)
 TILT=0 if info.get('frame_box') else look.TILT.get(name,0)
 # HuCard is 2 mm thick; a second label on the back (UVs flipped in V) reads upright
 # after the 180° pitch, without showing the gold contacts. Not physical, but the

@@ -6,7 +6,11 @@ from mathutils import Vector, Matrix
 OUT = os.path.expanduser('~/Projects/slot-cart-renders')
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 WHICH = ARGS[0] if ARGS else 'all'
-SAMPLES = int(ARGS[1]) if len(ARGS) > 1 else 128
+try:
+    SAMPLES = int(ARGS[1]) if len(ARGS) > 1 else 128
+except ValueError:
+    SAMPLES = 128  # imported by qa_measure.py / other tools whose argv is not <name> <samples>
+
 WIDTH_PX = 960
 FONT = '/System/Library/Fonts/Supplemental/Arial Black.ttf'
 
@@ -144,32 +148,40 @@ class M:  # palette built per scene
 
 # ---------------------------------------------------------------- carts
 # Each returns dict(notes, sources, view_tilt_deg)
-def genesis(m):
-    # US Sega Genesis cart (Sega shell, 1989-on), photo-matched: a deep 17 mm black shell with
-    # well-rounded edges; two raised, rounded side bulges either side of a recessed label well
-    # that runs over the top edge; a ridged finger grip across the top of each bulge; a plain
-    # apron below the label. Seen a little from above so the top edge and its depth show.
-    W, H, T = 108.0, 72.5, 17.0
-    body = fillet([(-54, 0), (54, 0), (54, H), (-54, H)], [6, 6, 5, 5])
+def _genesis_family(m, label_h, notes, label_w=74.0):
+    # Shared Sega Genesis / Mega Drive / 32X shell. The 32X label is a shorter 75 x 43 mm
+    # well with a taller apron; Genesis uses the full 74 x 60 mm face (7 mm fold over the top).
+    W, H, T = 109.0, 70.0, 17.0
+    body = fillet([(-W / 2, 0), (W / 2, 0), (W / 2, H), (-W / 2, H)], [6, 6, 5, 5])
     prism('body', body, -T, -1.6, m.black, bevel=3.2)
+    bulge = 15.6
     for side in (-1, 1):
-        x0, x1 = (38.4, 54.0) if side > 0 else (-54.0, -38.4)
+        x0, x1 = (W / 2 - bulge, W / 2) if side > 0 else (-W / 2, -W / 2 + bulge)
         flank = fillet([(x0, 0.0), (x1, 0.0), (x1, H), (x0, H)],
                        [0.6, 6, 5, 0.6] if side > 0 else [6, 0.6, 0.6, 5])
-        prism('flank', flank, -4.0, 1.4, m.black, bevel=2.4)
-        # ridged grip: raised ribs across the top of each bulge
+        prism('flank', flank, -4.0, 0.0, m.black, bevel=2.4)
         for k in range(6):
             y = H - 4.5 - k * 2.6
-            prism('grip', rr(x0 + 2.2, y - 0.55, x1 - 2.2, y + 0.55, 0.4), 1.0, 1.75, m.black, bevel=0.3)
-    # the apron below the label: a low step, so the label well reads as recessed
-    prism('apron', rr(-38.4, 0.0, 38.4, 9.6, 1.0), -2.0, -0.4, m.black, bevel=0.5)
-    # the top edge: a low lip the label folds over
-    prism('toplip', rr(-38.4, H - 1.4, 38.4, H, 0.6), -2.2, -1.05, m.black, bevel=0.4)
-    lab = flat('label', fillet([(-37.6, 10.4), (37.6, 10.4), (37.6, H - 0.3), (-37.6, H - 0.3)], [1.5, 1.5, 0.5, 0.5]), -1.0, m.paper)
-    return dict(view_tilt=8, size_mm=(W, H, T), label_mm=(75.2, 61.8),
-                notes='US Sega Genesis shell (shared with PAL Mega Drive; no Japanese lock notch). The label '
-                      '(74x67 mm incl. 7 mm top fold, ConsoleMods) sits in a recessed well between two raised, rounded side '
-                      'bulges with ridged grips at the top, over a plain apron. Rendered 8 degrees from above to show its depth.')
+            prism('grip', rr(x0 + 2.2, y - 0.55, x1 - 2.2, y + 0.55, 0.4), -0.05, 0.35, m.black, bevel=0.3)
+    lab_top = H - 0.3
+    lab_bot = lab_top - label_h
+    well_half = label_w / 2.0
+    # apron from the connector up to the label; 32X has a much taller apron
+    prism('apron', rr(-well_half - 1.4, 0.0, well_half + 1.4, lab_bot - 0.8, 1.0), -2.0, -0.4, m.black, bevel=0.5)
+    prism('toplip', rr(-well_half - 1.4, H - 1.4, well_half + 1.4, H, 0.6), -2.2, -1.05, m.black, bevel=0.4)
+    # 32X corners are 3 mm at the top, 6 mm at the bottom; Genesis is a milder 1.5 / 0.5
+    r_top, r_bot = (3.0, 6.0) if label_h <= 45 else (0.5, 1.5)
+    lab = flat('label', fillet([(-well_half, lab_bot), (well_half, lab_bot), (well_half, lab_top), (-well_half, lab_top)],
+                               [r_bot, r_bot, r_top, r_top]), -1.0, m.paper)
+    return dict(view_tilt=8, size_mm=(W, H, T), label_mm=(label_w, label_h), notes=notes)
+
+def genesis(m):
+    # US Sega Genesis cart (Sega shell, 1989-on): 109 x 70 x 17 mm, label 74 x 60 mm face.
+    return _genesis_family(
+        m, label_h=60.0, label_w=74.0,
+        notes='US Sega Genesis shell (shared with PAL Mega Drive; no Japanese lock notch). The label '
+              '(74x67 mm incl. 7 mm top fold, ConsoleMods; 74 x 60 mm face) sits in a recessed well between two raised, rounded side '
+              'bulges with ridged grips at the top, over a plain apron. Rendered 8 degrees from above to show its depth.')
 
 def mastersystem(m):
     W, H, T = 109.1, 69.3, 16.9
@@ -346,21 +358,24 @@ def colecovision(m):
                       'Label over the top 87 %, plain stepped apron at the connector end, which goes into the console.')
 
 def atari5200(m):
-    # Atari 5200 cart: wide black shell with ribbed grips down both sides and the label in a
-    # recess in the upper middle (scans 600x552 px).
-    W, H, T = 112.0, 103.0, 22.0
+    # Atari 5200 cart: wide black shell, 112 x 104 x 20 mm (Reddit / axis-corrected ConsoleMods).
+    # Landscape 85.73 x 69.85 mm label (AtariAge / Minimax) in the upper middle; ribs outboard.
+    W, H, T = 112.0, 104.0, 20.0
     body = fillet([(-W / 2 + 4, 0), (W / 2 - 4, 0), (W / 2, 6), (W / 2, H), (-W / 2, H), (-W / 2, 6)], [2, 3, 4, 4, 4, 3])
     prism('body', body, -T, 0, m.black, bevel=1.6)
+    lw, lh = 85.73, 69.85
+    lab_top = H - 6.5
+    lab_bot = lab_top - lh
     for side in (-1, 1):
         for i in range(17):
             y = 9 + i * 5.2
-            x0, x1 = (42.0, 55.2) if side > 0 else (-55.2, -42.0)
+            x0, x1 = (lw / 2 + 1.2, W / 2 - 0.4) if side > 0 else (-W / 2 + 0.4, -lw / 2 - 1.2)
             prism('rib', rr(x0, y - 1.1, x1, y + 1.1, 0.8), -0.4, 0.9, m.black, bevel=0.5)
-    prism('recess', rr(-36.0, 31.5, 36.0, 92.0, 2.0), -0.3, 0.02, m.black, bevel=0.15)
-    flat('label', rr(-35.2, 32.2, 35.2, 91.3, 1.5), 0.04, m.paper)
-    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(70.4, 59.1),
-                notes='Atari 5200 cart ~112x103x22 mm (scan ratio 1.087; AtariAge). Ribbed grips down both sides, label in the '
-                      'upper middle; the connector end is the plain bottom.')
+    prism('recess', rr(-lw / 2 - 0.8, lab_bot - 0.7, lw / 2 + 0.8, lab_top + 0.7, 2.0), -0.3, 0.02, m.black, bevel=0.15)
+    flat('label', rr(-lw / 2, lab_bot, lw / 2, lab_top, 1.5), 0.04, m.paper)
+    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(lw, lh),
+                notes='Atari 5200 cart 112x104x20 mm (wide face; ConsoleMods 104x112 is the same pair with axes swapped). '
+                      'Ribbed grips down both sides, 85.73 x 69.85 mm label in the upper middle; the connector end is the plain bottom.')
 
 def atari800_floppy(m):
     # Atari 400/800 software on this card is disk and tape images (.xex/.atr), not carts, so the
@@ -397,12 +412,11 @@ def vectrex(m):
                       'proportions estimated from photos, no ScreenScraper scans for Vectrex on the EVO.')
 
 def sega32x(m):
-    # Sega 32X carts use the Genesis shell; the ScreenScraper scans are the same 1.52 shape.
-    # The yellow 32X stripe is printed down the label's left edge, so the label is the full recess.
-    info = genesis(m)
-    info['notes'] = ('Sega 32X cart: Genesis-style shell (scan ratio 1.52 vs 1.49), label with the printed 32X stripe in the '
-                     'recess between the side bulges; connector end at the bottom.')
-    return info
+    # Same Genesis shell, but the official 32X label is a shorter 75 x 43 mm well (taller apron).
+    return _genesis_family(
+        m, label_h=43.0, label_w=75.0,
+        notes='Sega 32X cart: Genesis-style 109 x 70 x 17 mm shell; 75 x 43 mm label with the printed 32X stripe '
+              'in the recess between the side bulges; taller apron below; connector end at the bottom.')
 
 def n64(m):
     # Nintendo 64 Game Pak 116x75x18 mm, grey, photo-matched: a wide rectangular body with
@@ -454,7 +468,7 @@ def nds(m):
 def psp_umd(m):
     # PSP UMD 65x64x4.2 mm: a shell with a round top, the printed disc seen through the front,
     # a white hub. The flat bottom edge goes into the drive first; the read window is on the back.
-    W, H, T = 65.0, 64.0, 4.2
+    W, H, T = 64.0, 64.0, 4.0
     shellm = principled('umd shell', (0.72, 0.72, 0.72), rough=0.3, bump=0.03)
     cy = H - W / 2
     arc = [(math.cos(a) * W / 2, cy + math.sin(a) * W / 2) for a in [math.pi * k / 32 for k in range(33)]]
@@ -470,7 +484,7 @@ def psp_umd(m):
     text('PSP', 3.0, -W / 2 + 9.0, 2.6, 0, 0.12, m.black_gloss, spacing=1.1)
     flat('label', [(dc[0] + math.cos(a) * 29.0, dc[1] + math.sin(a) * 29.0) for a in [2 * math.pi * k / 96 for k in range(96)]], -1.2, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(58.0, 58.0),
-                notes='Sony UMD 65x64x4.2 mm (ECMA-365). Round-topped shell; the printed disc shows through the front opening '
+                notes='Sony UMD 64x64x4 mm (ECMA-365 / common caddy). Round-topped shell; the printed disc shows through the front opening '
                       'around a white hub. No contacts: the read window is on the back, so the flat bottom edge leads into the drive.')
 
 def vectrex_console(m):

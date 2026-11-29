@@ -145,12 +145,12 @@ def _stepped_back(M, outb, T, zs, band, step, bevel=0.5):
 def _gb(m, rounded):
     M = _Mats(m)
     VW, VH = 240.0, 259.0
-    k = 57.0 / 227.0                                   # 57 x 65 x 7.7 mm
-    f = _map(VW, VH, k, k)
-    T = 7.7; zs = -T * 0.55                            # the seam: front half is the deeper one
+    kx, ky = 57.0 / 227.0, 65.5 / 259.0                # 57 x 65.5 mm; GBC is 9 mm thick, DMG 7.8
+    f = _map(VW, VH, kx, ky)
+    T = 9.0 if rounded else 7.8; zs = -T * 0.55        # the seam: front half is the deeper one
     if rounded:
         # gbc_cart.svg: the top corners are 18-unit arcs, the bottom ones 4.3 x 3.4
-        _ol = [(6.5, 259), (233.5, 259), (233.5, 0), (6.5, 0)]; _rl = [0.95, 0.95, 18 * k, 18 * k]
+        _ol = [(6.5, 259), (233.5, 259), (233.5, 0), (6.5, 0)]; _rl = [0.95, 0.95, 18 * ky, 18 * ky]
         outline = _pts(f, _ol)
         out = fillet(outline, _rl)
     else:
@@ -161,9 +161,9 @@ def _gb(m, rounded):
         out = fillet(outline, _rl)
     # front half, then the face plate carrying the label well, logo oval and arrow as holes
     prism('front', out, zs, -0.5, M.tint, bevel=0.55)
-    lab = (35.28, 75.37, 204.96, 224.8)                # gb_label_panel of the viewBox
+    lab = (36.489, 76.936, 203.751, 223.234)            # 42 x 37 mm, centred on the old well
     well = _box(f, lab[0] - 2.2, lab[1] - 2.2, lab[2] + 2.2, lab[3] + 2.2, 0.9)
-    oval = _box(f, 33.2, 16, 206.8, 64, 24 * k * 0.999) if not rounded else None
+    oval = _box(f, 33.2, 16, 206.8, 64, 24 * ky * 0.999) if not rounded else None
     arrow = _pts(f, [(101.5, 230.3), (138.5, 230.3), (120, 251.8)])
     holes = [_rev(well), _rev(arrow)] + ([_rev(oval)] if oval else [])
     prism('face', out, -0.55, 0.0, M.tint, bevel=0.35, holes=holes)
@@ -190,8 +190,8 @@ def _gb(m, rounded):
     # back half: open at the bottom over the fingers, so the board shows from behind and below
     bx0, bx1 = f(18, 0)[0], f(222, 0)[0]                # the board spans most of the width (about 86%)
     hn = 6.0; band = 9.0
-    if rounded: outb, rb = _notch_bottom(_ol, _rl, 0, 18, 222, hn / k, 0.6)
-    else:       outb, rb = _notch_bottom(_ol, _rl, 2, 18, 222, hn / k, 0.6)
+    if rounded: outb, rb = _notch_bottom(_ol, _rl, 0, 18, 222, hn / ky, 0.6)
+    else:       outb, rb = _notch_bottom(_ol, _rl, 2, 18, 222, hn / ky, 0.6)
     _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.9, bevel=0.55)
     _connector(M, bx0 + 1.2, bx1 - 1.2, hn, zs + 0.0, 32, ybot=0.0)
     # back mouldings: the screw above the step, Nintendo and MADE IN JAPAN, a small sticker
@@ -202,10 +202,10 @@ def _gb(m, rounded):
     for i in range(4):                                  # grip lines at the top of the back
         prism('bridge', rr(-24.0, 59.0 + i * 1.3, 24.0, 59.6 + i * 1.3, 0.2), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(57.0, 65.0, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+    return dict(view_tilt=0, size_mm=(57.0, 65.5, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
-                notes=('GBC-only Game Pak (rounded top)' if rounded else 'Game Boy Game Pak, notched corner') +
-                      ' 57 x 65 x 7.7 mm, from Slot\'s own outline; 3.8 mm GameBit screw at the bottom of the back, '
+                notes=('GBC-only Game Pak (rounded top, 9 mm translucent shell)' if rounded else 'Game Boy Game Pak, notched corner, 7.8 mm') +
+                      ' 57 x 65.5 mm, from Slot\'s own outline; 3.8 mm GameBit screw at the bottom of the back, '
                       'MADE IN JAPAN, back sticker, 32 fingers on the board seen through the open bottom of the back.')
 
 def gb_classic(m): return _gb(m, False)
@@ -215,17 +215,17 @@ def gbc_classic(m): return _gb(m, True)
 def gba_classic(m):
     M = _Mats(m)
     VW, VH = 240.0, 141.0
-    k = 57.5 / 240.0                                  # 57.5 x 35 x 8 mm (shoulders included)
-    f = _map(VW, VH, k, k)
+    kx, ky = 60.0 / 240.0, 35.0 / 141.0               # 60 mm across the shoulders, 35 x 8 mm; body ~56.8
+    f = _map(VW, VH, kx, ky)
     T = 8.0; zs = -T * 0.55
     # cart.svg: the top corners are ~12-unit round arcs
     _ol = [(0, 0), (0, 25.6), (3.9, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
            (233.5, 28.9), (236.1, 28.9), (240, 25.6), (240, 0)]
-    _rl = [11.8 * k, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * k]
+    _rl = [11.8 * kx, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * kx]
     outline = _pts(f, _ol)
     out = fillet(outline, _rl)
     prism('front', out, zs, -0.5, M.tint, bevel=0.5)
-    lab = (32.4, 32.57, 210.0, 124.36)               # label_panel of the viewBox
+    lab = (35.20, 34.15, 207.20, 122.78)              # 43 x 22 mm
     well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
     arrow = _pts(f, [(97.9, 127.2), (141.0, 127.2), (119.4, 136.6)])
     prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow)])
@@ -241,23 +241,23 @@ def gba_classic(m):
     prism('crescent', arc, 0.0, 0.45, M.tint, bevel=0.15)
     etext('GAME BOY ADVANCE', 1.9, f(120, 18.5)[0], f(120, 18.5)[1], -0.05, 0.42, M.tint, spacing=1.05)
     bx0, bx1 = f(22, 0)[0], f(218, 0)[0]; hn = 5.0; band = 7.5
-    outb, rb = _notch_bottom(_ol, _rl, 5, 22, 218, hn / k, 0.5)
+    outb, rb = _notch_bottom(_ol, _rl, 5, 22, 218, hn / ky, 0.5)
     _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.8, bevel=0.5)
     _connector(M, bx0 + 1.2, bx1 - 1.2, hn, zs, 32, ybot=0.0)
     _screw(M, 0.0, 22.5, -T, r=1.5, bit='tri', boss=True)
     _back_text('Nintendo', 3.4, 0.0, 29.6, -T, M.tint)
     _sticker(M, -21.0, 9.2, 21.0, 18.2, -T, lines=4)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(57.5, 35.0, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+    return dict(view_tilt=0, size_mm=(60.0, 35.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
-                notes='GBA Game Pak 57.5 x 35 x 8 mm with its top shoulders; crescent grip, tri-wing screw and back sticker, '
+                notes='GBA Game Pak 60 x 35 x 8 mm across the shoulders (body ~56.8 mm); crescent grip, tri-wing screw and back sticker, '
                       '32 fingers on the board behind the open bottom of the back.')
 
 # ------------------------------------------------------------------ NES / Famicom
 def nes_classic(m):
     M = _Mats(m)
     VW, VH = 240.0, 288.0
-    kx, ky = 120.6 / 240.0, 133.0 / 288.0            # 120.6 x 133 x 17.5 mm
+    kx, ky = 120.0 / 240.0, 133.0 / 288.0            # 120 x 133 x 17.5 mm
     f = _map(VW, VH, kx, ky)
     T = 17.5; zc = -T / 2.0
     outline = _pts(f, [(0, 2.5), (22, 2.5), (22, 0), (218, 0), (218, 2.5), (240, 2.5), (240, 263), (236, 265), (236, 288),
@@ -272,7 +272,7 @@ def nes_classic(m):
     prism('back', out, -T, zc - 2.4, M.tint, bevel=0.9)
     _connector(M, bx0 + 2.0, bx1 - 2.0, hn, zc + 0.6, 36, both=True, ybot=0.3)
     # face: grip panel with its ribs on the left, label well open over the top, arrow
-    lab = (93.2, 1.15, 207.8, 193.8)                  # nes_label_panel of the viewBox
+    lab = (97.80, 1.15, 207.80, 196.04)               # 55 x 90 mm face, right-aligned in the well
     face = _pts(f, [(0, 2.5), (22, 2.5), (22, 0), (91, 0), (91, 196), (210, 196), (210, 0), (218, 0), (218, 2.5), (240, 2.5),
                     (240, 263), (236, 265), (236, 288), (4, 288), (4, 265), (0, 263)])
     arrow = _pts(f, [(113, 205), (131, 205), (122, 218)])
@@ -297,7 +297,7 @@ def nes_classic(m):
     for i in range(6):
         prism('bridge', rr(-30.0, 26.0 + i * 3.0, 30.0, 27.2 + i * 3.0, 0.3), -T - 0.4, -T + 0.2, M.tint, bevel=0.15)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(120.6, 133.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
+    return dict(view_tilt=0, size_mm=(120.0, 133.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
                 notes='NES Game Pak 120.6 x 133 x 17.5 mm (3-screw: GameBit screws at the bottom corners and centre of '
                       'the back), ribbed grip, label well open over the top, end label on the spine, 72 fingers.')
@@ -335,8 +335,8 @@ def famicom_classic(m):
 def snes_classic(m):
     M = _Mats(m)
     VW, VH = 240.0, 157.0
-    k = 120.0 / 240.0                                  # 120 x 78.5 x 20 mm
-    f = _map(VW, VH, k, k)
+    kx, ky = 135.85 / 240.0, 87.7 / 157.0              # 135.85 x 87.7 x 20 mm (ConsoleMods / caliper)
+    f = _map(VW, VH, kx, ky)
     T = 20.0; zc = -T / 2.0
     outline = _pts(f, [(39, 0), (201, 0), (203, 2), (203, 6), (237, 6), (240, 9), (240, 151), (237, 154), (203, 154), (203, 157),
                        (37, 157), (37, 154), (3, 154), (0, 151), (0, 9), (3, 6), (37, 6), (37, 2)])
@@ -346,7 +346,7 @@ def snes_classic(m):
     prism('core', out, zc - 3.2, zc + 3.2, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
     prism('back', out, -T, zc - 3.2, M.tint, bevel=1.0)
     _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True, ybot=0.3)
-    lab = (47.0, 0.5, 191.3, 66.7)                     # snes_label_panel of the viewBox
+    lab = (46.275, 0.5, 192.025, 66.7)                  # 82.5 x 37 mm face (7 mm fold is past y=0)
     face = _pts(f, [(37, 2), (39, 0), (44.8, 0), (44.8, 68.9), (193.5, 68.9), (193.5, 0), (201, 0), (203, 2), (203, 6), (237, 6), (240, 9),
                     (240, 151), (237, 154), (203, 154), (203, 157), (37, 157), (37, 154), (3, 154), (0, 151), (0, 9), (3, 6), (37, 6)])
     lower = _box(f, 44.8, 93.6, 193.5, 156.0, 0.6)
@@ -371,16 +371,16 @@ def snes_classic(m):
         prism('bridge', rr(-56.0, 60.0 + i * 2.6, -40.0, 61.0 + i * 2.6, 0.3), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
         prism('bridge', rr(40.0, 60.0 + i * 2.6, 56.0, 61.0 + i * 2.6, 0.3), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(120.0, 78.5, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+    return dict(view_tilt=0, size_mm=(135.85, 87.7, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
-                notes='US SNES Game Pak 120 x 78.5 x 20 mm: grooved wings, GameBit screws in the front bottom corners, '
+                notes='US SNES Game Pak 135.85 x 87.7 x 20 mm: grooved wings, GameBit screws in the front bottom corners, '
                       'label well open over the top, finger recess, 62 fingers.')
 
 def snes_pal_classic(m):
     M = _Mats(m)
     VW, VH = 240.0, 157.0
-    k = 110.0 / 220.0
-    f = _map(VW, VH, k, k)
+    kx, ky = 130.0 / 220.0, 86.0 / 157.0               # 130 x 86 x 20 mm
+    f = _map(VW, VH, kx, ky)
     T = 20.0; zc = -T / 2.0
     outline = _pts(f, [(45.2, 0), (194.9, 0), (194.9, 2), (224, 2), (230, 8), (230, 151), (224, 157), (16, 157), (10, 151), (10, 8), (16, 2), (45.2, 2)])
     out = fillet(outline, [0.4, 0.4, 0.4, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 0.4])
@@ -389,7 +389,7 @@ def snes_pal_classic(m):
     prism('core', out, zc - 3.2, zc + 3.2, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
     prism('back', out, -T, zc - 3.2, M.tint, bevel=1.4)
     _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True, ybot=0.3)
-    lab = (29.5, 10.5, 210.8, 72.5)
+    lab = (32.15, 10.5, 208.15, 76.22)                 # 104 x 36 mm, top lip kept
     prism('face', out, -0.7, 0.0, M.tint, bevel=0.5, holes=[_rev(_box(f, lab[0] - 1.8, lab[1] - 1.8, lab[2] + 1.8, lab[3] + 1.8, 1.2)),
                                                             _rev(_box(f, 92.0, 118.0, 148.0, 156.0, 6.0))])
     flat('label', _box(f, *lab, 1.0), -0.48, m.paper)
@@ -405,7 +405,7 @@ def snes_pal_classic(m):
         prism('screw', _circle(cx, cy, 1.7), -0.8, 0.12, M.steel, bevel=0.25)
         prism('slot', _circle(cx, cy, 0.95), 0.10, 0.135, M.hole, bevel=0.0, holes=[_rev(_circle(cx, cy, 0.45))])
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(110.0, 78.5, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
+    return dict(view_tilt=0, size_mm=(130.0, 86.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
                 notes='PAL / Super Famicom cassette: rounder, label well across the top, grip lines and finger recess below, '
                       'GameBit screws in the front bottom corners, 62 fingers.')

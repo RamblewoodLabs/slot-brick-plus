@@ -10,8 +10,9 @@ h_mm = 120.0
 d_mm = 1.2
 
 [label]
-w_mm = 118.0
-h_mm = 118.0
+# Printable face, 0.7 mm inside the 120 mm rim (model 59.3 mm radius).
+w_mm = 118.6
+h_mm = 118.6
 
 [model_now]
 # Values from the 24b53520 cart3d renders (info.json), before this QA pass.

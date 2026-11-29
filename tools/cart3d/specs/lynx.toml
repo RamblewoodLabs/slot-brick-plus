@@ -8,6 +8,8 @@ kind = "cart"
 w_mm = 58.0
 h_mm = 61.0
 d_mm = 2.4
+# Card itself is 2.4 mm; the curved grip lip is thicker (~7 mm overall).
+mesh_overhang_mm = 5.0
 
 [label]
 w_mm = 55.0
