@@ -268,6 +268,9 @@ fn dial(server: &str) -> Result<TcpStream, String> {
 }
 
 fn dial_in(server: &str, read_timeout: Duration) -> Result<TcpStream, String> {
+    if crate::offline::OFFLINE {
+        return Err(crate::offline::REASON.into());
+    }
     let host = host_of(server);
     let addrs: Vec<_> = server
         .to_socket_addrs()
