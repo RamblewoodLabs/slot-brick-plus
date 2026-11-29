@@ -412,11 +412,15 @@ def snes_pal_classic(m):
     prism('back', out, -T, zc - 3.2, M.tint, bevel=1.4)
     _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True, ybot=0.3)
     lab = (32.15, 10.5, 208.15, 76.22)                 # 104 x 36 mm, top lip kept
-    prism('face', out, -0.7, 0.0, M.tint, bevel=0.5, holes=[_rev(_box(f, lab[0] - 1.8, lab[1] - 1.8, lab[2] + 1.8, lab[3] + 1.8, 1.2)),
-                                                            _rev(_box(f, 92.0, 118.0, 148.0, 156.0, 6.0))])
+    # SFC photo (refs/sfc-angelique.jpg): below the label the middle 86 mm of the face is a shallow recess running
+    # down to the bottom edge, with one 55 x 4.5 mm pill-shaped grip slot across it ~54 mm from the top
+    prism('face', out, -0.7, 0.0, M.tint, bevel=0.12, holes=[_rev(_box(f, lab[0] - 1.8, lab[1] - 1.8, lab[2] + 1.8, lab[3] + 1.8, 1.2)),
+                                                             _rev(_box(f, 47.3, 80.6, 192.7, 154.8, 1.5))])
     flat('label', _box(f, *lab, 1.0), -0.48, m.paper)
-    for y in (88.0, 92.6):                             # SFC photo: a tight, prominent pair of grip lines
-        prism('rib', _box(f, 30.0, y, 210.0, y + 2.2, 0.6), 0.0, 0.75, M.tint, bevel=0.25)
+    pill = _box(f, 73.5, 95.0, 166.5, 103.2, 2.2)
+    pin = _box(f, 74.9, 96.5, 165.1, 101.7, 1.4)
+    prism('pillrim', pill, -0.75, -0.05, M.tint, bevel=0.15, holes=[_rev(pin)])
+    prism('pillfloor', pin, -0.8, -0.62, M.hole, bevel=0.05)
     _sticker(M, -28.0, 28.0, 28.0, 52.0, -T, lines=6)
     _back_text('Nintendo', 5.4, 0.0, 62.0, -T, M.tint)
     _back_text('MADE IN JAPAN', 2.4, 0.0, 18.0, -T, M.tint, depth=0.25)
@@ -428,7 +432,7 @@ def snes_pal_classic(m):
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
     return dict(view_tilt=0, size_mm=(130.0, 86.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
-                notes='PAL / Super Famicom cassette: rounder, label well across the top, grip lines and finger recess below, '
+                notes='PAL / Super Famicom cassette: rounder, label well across the top, a shallow 86 mm recess below with one 55 x 4.5 mm pill grip slot, '
                       'GameBit screws in the front bottom corners, 62 fingers.')
 
 # ------------------------------------------------------------------ PlayStation disc
