@@ -5,9 +5,9 @@ name = "PlayStation Portable (UMD)"
 kind = "umd"
 
 [shell]
-w_mm = 64.0
+w_mm = 65.0
 h_mm = 64.0
-d_mm = 4.0
+d_mm = 4.2
 
 [label]
 w_mm = 58.0
@@ -45,3 +45,4 @@ Model 65 x 64 x 4.2 vs a 64 mm disc in a 4 mm caddy. Adopt 64 x 64 x 4 for the d
 
 notes = """The important visual is the back disc window, already present."""
 
+# QA pass 3 (29 Nov 2026): shell back to the SCEI spec sheet 65 W x 64 D x 4.2 mm (May 2004 press release; de.wikipedia); the earlier 64 x 64 x 4 was a misread of the 64 mm disc figure. Back now shows the whole disc through a clear back with the open read slot (photo: Takobou, CC BY-SA 3.0).

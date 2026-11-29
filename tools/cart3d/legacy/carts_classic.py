@@ -361,11 +361,13 @@ def snes_classic(m):
     lower = _box(f, 44.8, 93.6, 193.5, 156.0, 0.6)
     prism('face', fillet(face, 0.3), -0.7, 0.0, M.tint, bevel=0.3, holes=[_rev(lower)])
     flat('label', _box(f, *lab, 0.5), -0.48, m.paper)
+    # wing grooves sit on the face (they were buried 0.7 mm under it before and never rendered)
+    gm = principled('snes groove', (0.09, 0.09, 0.10), rough=0.7)
     for x in (36.0, 202.0):
-        prism('groove', _box(f, x, 6.5, x + 1.6, 153.5, 0.2), -0.71, -0.66, M.hole, bevel=0.0)
+        prism('groove', _box(f, x, 6.5, x + 1.6, 153.5, 0.2), -0.03, 0.03, gm, bevel=0.0)
     for y in (30.2, 55.4, 80.3, 105.2, 130.4):
         for x0 in (1.0, 204.0):
-            prism('groove', _box(f, x0, y, x0 + 35.0, y + 1.5, 0.2), -0.71, -0.66, M.hole, bevel=0.0)
+            prism('groove', _box(f, x0, y, x0 + 35.0, y + 1.5, 0.2), -0.03, 0.03, gm, bevel=0.0)
     for x in (20.6, 216.5):                            # the two GameBit screws, front bottom corners
         cx, cy = f(x, 142.5)
         # a dark ring round a polished head sitting just under the face, with the GameBit socket and pin

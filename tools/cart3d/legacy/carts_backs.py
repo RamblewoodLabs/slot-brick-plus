@@ -81,8 +81,9 @@ BACKS = {
                             screws=[(-0.40, 0.06), (0.40, 0.06), (-0.40, 0.94), (0.40, 0.94)], mouth=None,
                             vents=(0.48, 0.86, 9), handle=True, cord=True),
     # a UMD's back: the read window over the disc's data side, the UMD mark
-    'psp': dict(text=[('UMD', 0.07, 0.12)], lines=None, sticker=None, ribs=None, screws=[], mouth=None,
-                    window=(0.0, 0.50, 0.12, 0.26)),
+    # (photo: Takobou, CC BY-SA 3.0) the whole 60 mm disc shows through a clear back, with the
+    # metal hub and an open read slot running from the hub out to one side; a triangle at the top
+    'psp': dict(text=[], lines=None, sticker=None, ribs=None, screws=[], mouth=None, umd=True),
     # a 5.25" disk's back: the jacket's three glued flaps
     'atari800': dict(text=[], lines=None, sticker=None, ribs=None, screws=[], mouth=None, seams=True),
     'nds': dict(text=[('NINTENDO DS', 0.07, 0.62)], lines=(0.50, 3, 0.5), sticker=None, ribs=None, screws=[], mouth=None),
@@ -136,11 +137,32 @@ def _dress(name, info):
         prism('readrim', rr(X(u - hw) - 0.8, Y(v - hh) - 0.8, X(u + hw) + 0.8, Y(v + hh) + 0.8, r + 0.8), zb - 0.14, zb + 0.6,
               M.hole, bevel=0.2, holes=[_rev(rr(X(u - hw), Y(v - hh), X(u + hw), Y(v + hh), r))])
         prism('readwin', rr(X(u - hw), Y(v - hh), X(u + hw), Y(v + hh), r), zb - 0.07, zb + 0.6, dm, bevel=0.05)
+    if spec.get('umd'):
+        cx, cy = (x0 + x1) / 2, y1 - w / 2 + 0.5
+        circ = lambda r, n=96: [(cx + math.cos(2 * math.pi * k / n) * r, cy + math.sin(2 * math.pi * k / n) * r) for k in range(n)]
+        dm = principled('umd data side', (0.60, 0.60, 0.66), rough=0.10, metal=1.0, coat=0.8)
+        hubm = principled('umd hub', (0.70, 0.70, 0.72), rough=0.25, metal=1.0)
+        prism('discrim', circ(30.3), zb - 0.14, zb + 0.6, M.hole, bevel=0.1, holes=[_rev(circ(29.6))])
+        prism('discdata', circ(29.6), zb - 0.06, zb + 0.6, dm, bevel=0.05)
+        prism('hubring', circ(10.5, 64), zb - 0.12, zb + 0.6, M.hole, bevel=0.05, holes=[_rev(circ(9.6, 64))])
+        prism('hub', circ(9.6, 64), zb - 0.10, zb + 0.6, hubm, bevel=0.05)
+        # open read slot from the hub to the edge; seen from the back it runs to the viewer's left
+        # (the back is mirrored in the model's x, so it goes to +x)
+        sx0, sx1 = cx + 11.0, x1 - 0.8
+        prism('readslot', rr(sx0, cy - 4.2, sx1, cy + 4.2, 0.4), zb - 0.16, zb + 0.6, M.hole, bevel=0.05,
+              holes=[_rev(rr(sx0 + 0.7, cy - 3.5, sx1, cy + 3.5, 0.3))])
+        prism('readdisc', rr(sx0 + 0.7, cy - 3.5, sx1, cy + 3.5, 0.3), zb - 0.09, zb + 0.6,
+              principled('umd bare disc', (0.42, 0.42, 0.47), rough=0.12, metal=1.0), bevel=0.0)
+        tri = [(cx - 2.4, y1 - 1.6), (cx + 2.4, y1 - 1.6), (cx, y1 - 3.6)]
+        prism('tri', tri, zb - 0.08, zb + 0.2, M.hole, bevel=0.0)
+        for u in (-0.40, 0.40):
+            hole = [(X(u) + math.cos(2 * math.pi * k / 24) * 1.1, y0 + 3.2 + math.sin(2 * math.pi * k / 24) * 1.1) for k in range(24)]
+            prism('pin hole', hole, zb - 0.1, zb + 0.8, M.hole, bevel=0.0)
     if spec.get('seams'):
         for (a0, b0, a1, b1) in ((0.0, 0.0, 0.13, 1.0), (0.87, 0.0, 1.0, 1.0), (0.13, 0.0, 0.87, 0.12)):
             prism('flap', rr(x0 + a0 * w + 0.3, y0 + b0 * h + 0.3, x0 + a1 * w - 0.3, y0 + b1 * h - 0.3, 0.4), zb - 0.12, zb + 0.02, mat, bevel=0.06)
     info['notes'] = info.get('notes', '') + ' Back/bottom (v3): ' + ', '.join(
-        k for k in ('text', 'lines', 'sticker', 'ribs', 'screws', 'mouth', 'vents', 'handle', 'cord', 'window', 'seams') if spec.get(k)) + '.'
+        k for k in ('text', 'lines', 'sticker', 'ribs', 'screws', 'mouth', 'vents', 'handle', 'cord', 'window', 'seams', 'umd') if spec.get(k)) + '.'
 
 def _with_back(name, fn):
     def made(m):

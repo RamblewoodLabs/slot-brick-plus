@@ -148,10 +148,10 @@ class M:  # palette built per scene
 
 # ---------------------------------------------------------------- carts
 # Each returns dict(notes, sources, view_tilt_deg)
-def _genesis_family(m, label_h, notes, label_w=74.0):
+def _genesis_family(m, label_h, notes, label_w=74.0, size=(109.0, 70.0, 17.0)):
     # Shared Sega Genesis / Mega Drive / 32X shell. The 32X label is a shorter 75 x 43 mm
     # well with a taller apron; Genesis uses the full 74 x 60 mm face (7 mm fold over the top).
-    W, H, T = 109.0, 70.0, 17.0
+    W, H, T = size
     body = fillet([(-W / 2, 0), (W / 2, 0), (W / 2, H), (-W / 2, H)], [6, 6, 5, 5])
     prism('body', body, -T, -1.6, m.black, bevel=3.2)
     bulge = 15.6
@@ -222,16 +222,16 @@ def gamegear(m):
                   [3, 2, 8, 6, 6, 8, 2, 3])
     prism('body', body, -T, -1.0, m.black, bevel=1.2)
     # thicker grip lip along the top edge
-    prism('lip', fillet([(-32.5, H - 6), (32.5, H - 6), (32.5, H), (-32.5, H)], [1, 1, 6, 6]), -1.2, 0.8, m.black, bevel=0.8)
+    prism('lip', fillet([(-32.5, H - 8.6), (32.5, H - 8.6), (32.5, H), (-32.5, H)], [1, 1, 6, 6]), -1.2, 0.8, m.black, bevel=0.8)
     # face plate with the recessed label window
-    prism('face', rr(-31.5, 2, 31.5, H - 6.5, 3), -1.2, 0, m.black, bevel=0.5, holes=[rr(-29.5, 16.0, 29.5, 61.5, 3.0)])
-    prism('windowfloor', rr(-30.5, 15.0, 30.5, 62.5, 3.0), -1.3, -0.8, m.black_matte, bevel=0.1)
+    prism('face', rr(-31.5, 2, 31.5, H - 9.0, 3), -1.2, 0, m.black, bevel=0.5, holes=[rr(-28.3, 16.8, 28.3, 58.2, 3.0)])
+    prism('windowfloor', rr(-29.3, 15.8, 29.3, 59.2, 3.0), -1.3, -0.8, m.black_matte, bevel=0.1)
     # moulded SEGA logo plate at the bottom
     prism('logoplate', rr(-14, 4.5, 14, 11.5, 3.5), 0, 0.35, m.black_matte, bevel=0.15)
     text('SEGA', 4.6, 0, 8.0, 0.35, 0.35, m.black_gloss, spacing=1.2)
-    flat('label', rr(-29, 16.5, 29, 61.0, 2.5), -0.75, m.paper)
-    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(58, 44.5),
-                notes='Game Gear cart 66x68x10 mm (ConsoleMods/Reddit measurements). Label window position from ES-DE cart photos; '
+    flat('label', rr(-27.5, 17.5, 27.5, 57.5, 2.5), -0.75, m.paper)
+    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(55.0, 40.0),
+                notes='Game Gear cart 66x68x10 mm (ConsoleMods/Reddit measurements). Label 55 x 40 mm (SMS Power caliper; photo window 55.5 x 40.5); '
                       'includes the vertical GAME GEAR stripe, which is printed on the label itself.')
 
 def atari2600(m):
@@ -425,8 +425,8 @@ def vectrex(m):
 def sega32x(m):
     # Same Genesis shell, but the official 32X label is a shorter 75 x 43 mm well (taller apron).
     return _genesis_family(
-        m, label_h=43.0, label_w=75.0,
-        notes='Sega 32X cart: Genesis-style 109 x 70 x 17 mm shell; 75 x 43 mm label with the printed 32X stripe '
+        m, label_h=43.0, label_w=75.0, size=(111.0, 72.0, 16.0),
+        notes='Sega 32X cart: Genesis-style shell, but 111 x 72 x 16 mm (ConsoleMods / Reddit calipers; wider so it cannot go straight into a Mega Drive); 75 x 43 mm label with the printed 32X stripe '
               'in the recess between the side bulges; taller apron below; connector end at the bottom.')
 
 def n64(m):
@@ -460,26 +460,29 @@ def n64(m):
                       'connector edge, gently rounded ridged top, label in a recessed window between ribbed grips.')
 
 def nds(m):
-    # Nintendo DS Game Card 35x33x3.8 mm: dark grey, label over the face below a top ridge, a
+    # Nintendo DS Game Card 33 x 35 x 3.64 mm: dark grey, label over the face below a top ridge, a
     # keying notch on the right edge, and the 17 contacts on the back at the bottom edge, which
     # goes into the slot first; they face away once the card is in.
-    W, H, T = 35.0, 33.0, 3.8
+    W, H, T = 33.0, 35.0, 3.64
     dark = principled('ds card', (0.035, 0.035, 0.038), rough=0.4, bump=0.05)
     out = [(-W / 2, 0), (W / 2, 0), (W / 2, 7.0), (W / 2 - 1.0, 7.8), (W / 2 - 1.0, 10.2), (W / 2, 11.0), (W / 2, H), (-W / 2, H)]
-    prism('card', fillet(out, [0.8, 0.8, 0.2, 0.3, 0.3, 0.2, 1.6, 1.6]), -T, 0, dark, bevel=0.35)
-    prism('ridge', rr(-W / 2, H - 3.2, W / 2, H, 1.6), -T, 0.35, dark, bevel=0.3)
+    # overall 3.64 mm including the 0.2 mm top ridge and the 0.35 mm moulded back text
+    zb = -T + 0.55
+    prism('card', fillet(out, [0.8, 0.8, 0.2, 0.3, 0.3, 0.2, 1.6, 1.6]), zb, 0, dark, bevel=0.3)
+    prism('ridge', rr(-W / 2, H - 3.2, W / 2, H, 1.6), zb, 0.2, dark, bevel=0.15)
     for i in range(17):
         x = -14.4 + i * 1.8
-        prism('pin', rr(x - 0.6, 0.6, x + 0.6, 4.2, 0.2), -T - 0.05, -T + 0.02, m.gold, bevel=0.02)
-    flat('label', rr(-16.3, 1.0, 16.3, H - 3.8, 1.0), 0.03, m.paper)
-    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(32.6, 28.2),
-                notes='Nintendo DS card 35x33x3.8 mm (Nintendo spec). Contacts are on the back at the connector end, so the card '
+        prism('pin', rr(x - 0.6, 0.6, x + 0.6, 4.2, 0.2), zb - 0.05, zb + 0.02, m.gold, bevel=0.02)
+    # Nintendo label template NTR-62-0147-001D: 26.3 x 28.5 mm, lower-left corner square-cut
+    flat('label', fillet([(-13.15, 2.5), (13.15, 2.5), (13.15, 31.0), (-13.15, 31.0)], [0.0, 1.0, 1.0, 1.0]), 0.03, m.paper)
+    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(26.3, 28.5),
+                notes='Nintendo DS card 33 W x 35 H x 3.64 mm (portrait; GameVerifying caliper 3.64 +/-0.02). Contacts are on the back at the connector end, so the card '
                       'goes in label up with the contacts facing away, as on the DS; label from the ScreenScraper card scans.')
 
 def psp_umd(m):
     # PSP UMD 65x64x4.2 mm: a shell with a round top, the printed disc seen through the front,
     # a white hub. The flat bottom edge goes into the drive first; the read window is on the back.
-    W, H, T = 64.0, 64.0, 4.0
+    W, H, T = 65.0, 64.0, 4.2
     shellm = principled('umd shell', (0.72, 0.72, 0.72), rough=0.3, bump=0.03)
     cy = H - W / 2
     arc = [(math.cos(a) * W / 2, cy + math.sin(a) * W / 2) for a in [math.pi * k / 32 for k in range(33)]]
@@ -495,7 +498,7 @@ def psp_umd(m):
     text('PSP', 3.0, -W / 2 + 9.0, 2.6, 0, 0.12, m.black_gloss, spacing=1.1)
     flat('label', [(dc[0] + math.cos(a) * 29.0, dc[1] + math.sin(a) * 29.0) for a in [2 * math.pi * k / 96 for k in range(96)]], -1.2, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(58.0, 58.0),
-                notes='Sony UMD 64x64x4 mm (ECMA-365 / common caddy). Round-topped shell; the printed disc shows through the front opening '
+                notes='Sony UMD 65 x 64 x 4.2 mm (SCEI PSP spec sheet, May 2004; 60 mm disc). Round-topped shell; the printed disc shows through the front opening '
                       'around a white hub. No contacts: the read window is on the back, so the flat bottom edge leads into the drive.')
 
 def vectrex_console(m):

@@ -5,9 +5,9 @@ name = "Sega 32X"
 kind = "cart"
 
 [shell]
-w_mm = 109.0
-h_mm = 70.0
-d_mm = 17.0
+w_mm = 111.0
+h_mm = 72.0
+d_mm = 16.0
 
 [label]
 w_mm = 75.0
@@ -47,3 +47,4 @@ Shell adopted as the Western Genesis size (109 x 70 x 17). The current model reu
 
 notes = """Fix the label well first; shell size tracks md."""
 
+# QA pass 3 (29 Nov 2026): 32X shell is its own mould, 111 x 72 x 16 mm (ConsoleMods Dimensions, Reddit gsx115 calipers); Sega HW Encyclopedia: wider than a Mega Drive cart so it cannot be inserted directly. Label 75 x 43 unchanged (ConsoleMods Cart Labels, confirmed).

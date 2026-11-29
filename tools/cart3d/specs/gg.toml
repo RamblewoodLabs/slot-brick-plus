@@ -10,8 +10,8 @@ h_mm = 68.0
 d_mm = 10.0
 
 [label]
-w_mm = 58.0
-h_mm = 44.5
+w_mm = 55.0
+h_mm = 40.0
 
 [model_now]
 # Values from the 24b53520 cart3d renders (info.json), before this QA pass.
@@ -53,3 +53,4 @@ Official 8 mm vs ConsoleMods 10 mm thickness. Adopt the caliper 10 mm (and the c
 
 notes = """Label size needs a caliper confirmation."""
 
+# QA pass 3 (29 Nov 2026): label 55 x 40 mm (SMS Power forum caliper 5.5 x 4 cm); a CC0 front-on photo window measures 55.5 x 40.5. Was 58 x 44.5.
