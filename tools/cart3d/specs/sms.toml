@@ -1,0 +1,52 @@
+# Spec for Sega Master System (Western card) (sms). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "sms"
+name = "Sega Master System (Western card)"
+kind = "cart"
+
+[shell]
+w_mm = 54.0
+h_mm = 85.5
+d_mm = 2.0
+
+[label]
+w_mm = 48.0
+h_mm = 52.4
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 54.0
+h_mm = 85.5
+d_mm = 2.0
+label_w_mm = 48.0
+label_h_mm = 52.4
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+shape = "thin card, gold contacts along one short edge"
+plastic = "typically black or dark, label occupies most of the face"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "thin credit-card style 'Sega Card' / Western My Card equivalent ~54 x 85 x 2"
+name = "current model; no caliper table found for the thin card"
+url = ""
+note = """Japanese/European Mega Cartridge cases are much larger; Minimax 80.5 x 77 is a label for that boxed cartridge, not this card"""
+
+[sources.label]
+[[sources.label.item]]
+value = "80.5 x 77 front / 80.5 x 25 back (hand, boxed cartridge)"
+name = "Minimax"
+url = "https://minimax-converter.com/tools/create-game-cartridge-label/"
+note = """Does not apply to the thin card Slot models"""
+[[sources.label.item]]
+value = "48 x 52.4"
+name = "current model, unverified by an outside caliper source"
+url = ""
+
+disagreements = """
+Slot models the Western thin card, not the Japanese Sega Mega Cartridge. Outside caliper figures for the thin card were not found; keep 54 x 85.5 x 2 and flag label size as unverified.
+"""
+
+notes = """Do not 'fix' this to 80.5 x 77 — that is a different SKU."""
+

@@ -1,0 +1,48 @@
+# Spec for PlayStation (model-ps1). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "model-ps1"
+name = "PlayStation"
+kind = "disc"
+
+[shell]
+w_mm = 120.0
+h_mm = 120.0
+d_mm = 1.2
+
+[label]
+# Printable face, 0.7 mm inside the 120 mm rim (model 59.3 mm radius).
+w_mm = 118.6
+h_mm = 118.6
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 120.0
+h_mm = 120.0
+d_mm = 1.2
+label_w_mm = 118.6
+label_h_mm = 118.6
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.60 +0.60
+
+[features]
+kind = "compact disc, not a cartridge"
+plastic = "clear polycarbonate with printed art and a silver/gold reflective layer"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "120 mm diameter, 1.2 mm thick, 15 mm center hole"
+name = "IEC 60908 / Red Book Compact Disc"
+url = "https://en.wikipedia.org/wiki/Compact_disc"
+note = """PS1 uses standard CD-ROM"""
+
+[sources.label]
+[[sources.label.item]]
+value = "printable face is the disc minus the hub and stacking ring; model 118.6 is a close working figure"
+name = ""
+url = ""
+
+disagreements = """
+None on the shell. Label 118.6 vs a 118 working face is within 0.6 mm and under the ratio budget.
+"""
+
+notes = """Standard CD."""
+

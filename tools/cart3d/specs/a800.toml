@@ -1,0 +1,51 @@
+# Spec for Atari 8-bit (5.25-inch disk, as modelled) (a800). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "a800"
+name = "Atari 8-bit (5.25-inch disk, as modelled)"
+kind = "disk"
+
+[shell]
+w_mm = 133.35
+h_mm = 133.35
+d_mm = 1.6
+
+[label]
+w_mm = 110.0
+h_mm = 36.0
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 133.35
+h_mm = 133.35
+d_mm = 1.6
+label_w_mm = 110.0
+label_h_mm = 36.0
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+kind = "5.25-inch floppy jacket, not a ROM cartridge"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "133.35 mm (5.25 in) square, ~1.6 mm jacket"
+name = "5.25-inch floppy disk standard"
+url = "https://en.wikipedia.org/wiki/Floppy_disk"
+note = """Slot models the disk, not the 8-bit cartridge"""
+[[sources.shell.item]]
+value = "77 x 68 x 21 (the Atari 8-bit cartridge, not modelled)"
+name = "Reddit 2014 / ConsoleMods-style tables"
+url = "https://www.reddit.com/r/gamecollecting/comments/23stkf/q_dimensions_for_game_cartridges/"
+note = """Recorded so this is not 'fixed' into a cart by mistake"""
+
+[sources.label]
+[[sources.label.item]]
+value = "110 x 36 working jacket label"
+name = "current model, typical 5.25 in disk label is a wide rectangle"
+url = ""
+
+disagreements = """
+A real Atari 8-bit *cartridge* is ~77 x 68 x 21. Slot's a800 shell is the floppy, which is a deliberate product choice. QA the disk.
+"""
+
+notes = """Unverified jacket-label size; 5.25 in envelope is standard."""
+

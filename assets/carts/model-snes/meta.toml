@@ -1,6 +1,7 @@
-# model-snes: Blender model snes (~/Projects/slot-cart-renders, scripts/carts_classic.py), v3.
-# Shell is 360x236 RGBA, the box cart.rs draws this cart in; real cart 120.0x78.5 mm.
-# Label window: the procedural label panel, so label fitting and layout are unchanged.
+# model-snes: cart3d model snes (tools/cart3d), seen 0 degrees from above.
+# Shell is 360x236 RGBA, downscaled from a 960 px master. Real cart 135.85x87.7 mm.
+# Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
+# shade.png (when present) multiplies the label with the light it would catch on the cart.
 x = 71
 y = 1
 w = 216
@@ -9,4 +10,4 @@ rotation = 0.0
 aspect = 2.1818
 # tint.png: the plastic, recoloured per game (grey 128 = the light on a flat face).
 tint = true
-# tint_ref = 144.00 (the grey plastic's light on a flat face in the render; reused for the turn)
+# tint_ref = 149.00 (the grey plastic's light on a flat face in the render; reused for the turn)

@@ -38,3 +38,4 @@ logs/
 
 # GrainBrick Python runtime staging (see brick/python-runtime).
 brick/python-runtime/runtime/
+*.blend1

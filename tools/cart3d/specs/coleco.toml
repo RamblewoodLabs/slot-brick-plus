@@ -1,0 +1,55 @@
+# Spec for ColecoVision (coleco). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "coleco"
+name = "ColecoVision"
+kind = "cart"
+
+[shell]
+# Adopted: the current photo-matched model (89 x 103 x 18). ConsoleMods 81 x 87 x 19
+# matches their 7800 figure and is likely an axis/SKU mix-up; do not reshape until a photo overlay.
+w_mm = 89.0
+h_mm = 103.0
+d_mm = 18.0
+
+[label]
+w_mm = 72.0
+h_mm = 79.0
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 89.0
+h_mm = 103.0
+d_mm = 18.0
+label_w_mm = 81.8
+label_h_mm = 86.4
+# delta vs spec: shell +8.00 +16.00 -1.00, label +0.00 +0.00
+
+[features]
+plastic = "black"
+shape = "2600-like, but beveled / ridged at the top and a reversed label so it reads when inserted; controller-overlay slots on the back"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "81 x 87 x 19"
+name = "ConsoleMods Dimensions (gsx115)"
+url = "https://consolemods.org/wiki/Dimensions_for_Game_Cartridges"
+[[sources.shell.item]]
+value = "87 x 81 x 19, grouped with 2600/7800"
+name = "Reddit 2014"
+url = "https://www.reddit.com/r/gamecollecting/comments/23stkf/q_dimensions_for_game_cartridges/"
+note = """Coleco used a 2600-like shell with bevels and back overlay slots so it would not seat in an Atari"""
+
+[sources.label]
+[[sources.label.item]]
+value = "no AtariAge-style published size found; current 81.8 x 86.4 is nearly the whole face"
+name = ""
+url = ""
+
+disagreements = """
+Current model 89 x 103 x 18 is close to our 2600 (82 x 98 x 20) and ~16 mm taller than ConsoleMods 87. If Coleco is a slightly taller 2600-like shell, 89 x 103 may be right; if it is the 87 x 81 Reddit group, the model is too tall. Adopt ConsoleMods 81 x 87 x 19 as the target and confirm with a photo overlay before a large reshape.
+"""
+
+notes = """Visual pass must decide this one. Label size unverified."""
+
+
+# QA pass 4 (29 Nov 2026): label 81.8 x 86.4 -> 72 x 79 mm, measured off the DrWhatIKnow photo (label ~80 % of face width, clear black border; no published label size found, est. +/-2 mm). Shell 89 x 103 x 18 kept: the only other figures (Reddit/ConsoleMods 87 x 81 x 19, lumped with 2600/7800; thisoldtoy third-party 95 x 76 x 19) do not agree with each other.

@@ -1,10 +1,10 @@
-# vectrex: Blender render of the vectrex_console shell (~/Projects/slot-cart-renders, scripts/carts.py).
-# Shell is 224x331 RGBA, downscaled from a 960 px master (360 wide, or 331 tall at most). Real cart 240.0x360.0 mm.
+# vectrex: cart3d model vectrex_console (tools/cart3d), seen 8 degrees from above.
+# Shell is 214x331 RGBA, downscaled from a 960 px master. Real cart 240.0x360.0 mm.
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
-x = 27
-y = 25
-w = 170
-h = 192
+x = 26
+y = 42
+w = 162
+h = 182
 rotation = 0.0
-aspect = 0.8854
+aspect = 0.8901

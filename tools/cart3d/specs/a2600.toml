@@ -1,0 +1,55 @@
+# Spec for Atari 2600 (a2600). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "a2600"
+name = "Atari 2600"
+kind = "cart"
+
+[shell]
+w_mm = 82.0
+h_mm = 98.0
+d_mm = 20.0
+
+[label]
+w_mm = 69.85
+h_mm = 85.73
+corner_r_mm = 2.0
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 82.0
+h_mm = 98.0
+d_mm = 20.0
+label_w_mm = 69.85
+label_h_mm = 85.73
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+plastic = "black (later brown/grey variants, plus many third-party colors)"
+screw = {count=1, type="3.8 mm GameBit-like / line-head on many later carts, or a single screw under the label on some revisions", face="front under the label or back, varies by year"}
+contacts = {location="bottom edge"}
+end_label = "narrow end sticker 69.85 x 14.29"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "82 x 98 x 20"
+name = "ConsoleMods Dimensions (Black Majic)"
+url = "https://consolemods.org/wiki/Dimensions_for_Game_Cartridges"
+note = """Width 82, height 98, thickness 20"""
+[[sources.shell.item]]
+value = "87 x 81 x 19 (with 7800 and ColecoVision)"
+name = "Reddit r/gamecollecting gsx115 / humanman42 (2014)"
+url = "https://www.reddit.com/r/gamecollecting/comments/23stkf/q_dimensions_for_game_cartridges/"
+note = """Conflicts with ConsoleMods and with the well-known tall 2600 shape; possibly axis-swapped or a different measurement convention"""
+
+[sources.label]
+[[sources.label.item]]
+value = "69.85 x 85.73 front, 69.85 x 14.29 end, r=2"
+name = "AtariAge label spec via Minimax"
+url = "https://minimax-converter.com/tools/create-game-cartridge-label/"
+
+disagreements = """
+82 x 98 x 20 (ConsoleMods, and the current model) vs 87 x 81 x 19 (2014 Reddit, also applied to 7800/Coleco as a group). The 2600 cart is visibly taller than it is wide; 98 H x 82 W is the one that matches that. Adopt ConsoleMods. Label matches AtariAge exactly.
+"""
+
+notes = """End label is part of a complete 2600, not currently a separate model feature to qa."""
+
