@@ -366,11 +366,22 @@ def atari5200(m):
     lw, lh = 85.73, 69.85
     lab_top = H - 6.5
     lab_bot = lab_top - lh
+    # The real 5200 has rubber-style grip notches on all four edges, not just the sides
+    # (Evan-Amos, File:Atari-5200-Cartridge.jpg).
     for side in (-1, 1):
         for i in range(17):
             y = 9 + i * 5.2
             x0, x1 = (lw / 2 + 1.2, W / 2 - 0.4) if side > 0 else (-W / 2 + 0.4, -lw / 2 - 1.2)
             prism('rib', rr(x0, y - 1.1, x1, y + 1.1, 0.8), -0.4, 0.9, m.black, bevel=0.5)
+    for i in range(17):
+        x = -W / 2 + 9 + i * 5.2
+        prism('rib', rr(x - 1.1, H - 6.2, x + 1.1, H - 0.4, 0.8), -0.4, 0.9, m.black, bevel=0.5)
+        # bottom band: leave a clear apron in the middle for the molded mark and the two slots
+        if abs(x) > 22:
+            prism('rib', rr(x - 1.1, 0.4, x + 1.1, 6.2, 0.8), -0.4, 0.9, m.black, bevel=0.5)
+    # two connector openings on the front bottom edge
+    for x in (-11.0, 11.0):
+        prism('slot', rr(x - 6.0, -0.2, x + 6.0, 3.2, 0.4), -1.2, 0.05, m.black_matte if hasattr(m, 'black_matte') else m.black, bevel=0.1)
     prism('recess', rr(-lw / 2 - 0.8, lab_bot - 0.7, lw / 2 + 0.8, lab_top + 0.7, 2.0), -0.3, 0.02, m.black, bevel=0.15)
     flat('label', rr(-lw / 2, lab_bot, lw / 2, lab_top, 1.5), 0.04, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(lw, lh),
