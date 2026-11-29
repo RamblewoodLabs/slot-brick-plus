@@ -148,7 +148,7 @@ class M:  # palette built per scene
 
 # ---------------------------------------------------------------- carts
 # Each returns dict(notes, sources, view_tilt_deg)
-def _genesis_family(m, label_h, notes, label_w=74.0, size=(109.0, 70.0, 17.0)):
+def _genesis_family(m, label_h, notes, label_w=74.0, size=(109.0, 70.0, 17.0), grips=True):
     # Shared Sega Genesis / Mega Drive / 32X shell. The 32X label is a shorter 75 x 43 mm
     # well with a taller apron; Genesis uses the full 74 x 60 mm face (7 mm fold over the top).
     W, H, T = size
@@ -160,7 +160,7 @@ def _genesis_family(m, label_h, notes, label_w=74.0, size=(109.0, 70.0, 17.0)):
         flank = fillet([(x0, 0.0), (x1, 0.0), (x1, H), (x0, H)],
                        [0.6, 6, 5, 0.6] if side > 0 else [6, 0.6, 0.6, 5])
         prism('flank', flank, -4.0, 0.0, m.black, bevel=2.4)
-        for k in range(6):
+        for k in range(6 if grips else 0):   # the 32X shell has no grip ridges (Sega Hard Encyclopedia: fewer surface accents)
             y = H - 4.5 - k * 2.6
             prism('grip', rr(x0 + 2.2, y - 0.55, x1 - 2.2, y + 0.55, 0.4), -0.05, 0.35, m.black, bevel=0.3)
     lab_top = H - 0.3
@@ -429,9 +429,9 @@ def vectrex(m):
 def sega32x(m):
     # Same Genesis shell, but the official 32X label is a shorter 75 x 43 mm well (taller apron).
     return _genesis_family(
-        m, label_h=43.0, label_w=75.0, size=(111.0, 72.0, 16.0),
+        m, label_h=43.0, label_w=75.0, size=(111.0, 72.0, 16.0), grips=False,
         notes='Sega 32X cart: Genesis-style shell, but 111 x 72 x 16 mm (ConsoleMods / Reddit calipers; wider so it cannot go straight into a Mega Drive); 75 x 43 mm label with the printed 32X stripe '
-              'in the recess between the side bulges; taller apron below; connector end at the bottom.')
+              'in the recess between the side bulges; no grip ridges (Sega Hard Encyclopedia: simpler surface than the MD cart); taller apron below; connector end at the bottom.')
 
 def n64(m):
     # Nintendo 64 Game Pak 116x75x18 mm, grey, photo-matched: a wide rectangular body with
