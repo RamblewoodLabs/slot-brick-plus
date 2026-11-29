@@ -1,5 +1,5 @@
 # model-gb: cart3d model gb (tools/cart3d), seen 0 degrees from above.
-# Shell is 312x337 RGBA, downscaled from a 960 px master. Real cart 57.0x65.0 mm.
+# Shell is 312x337 RGBA, downscaled from a 960 px master. Real cart 57.0x65.5 mm.
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
 x = 46
