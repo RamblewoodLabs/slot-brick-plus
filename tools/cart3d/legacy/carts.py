@@ -226,8 +226,12 @@ def gamegear(m):
     prism('body', body, -T, -1.0, m.black, bevel=1.2)
     # thicker grip lip along the top edge
     # photo (CC0): the top grip is a thick lip whose lower edge arches down toward the sides
-    lipb = [(x, H - 8.6 - 2.4 * (x / 32.5) ** 2) for x in [32.5 - 65.0 * k / 16 for k in range(17)]]
-    prism('lip', fillet(lipb + [(-32.5, H), (32.5, H)], [1] + [0] * 15 + [1, 6, 6]), -1.2, 1.3, m.black, bevel=1.1)
+    # pass 4: it is an inverted U - a band ~9.4 mm deep across the top whose 4 mm arms run down both sides to
+    # ~25 mm below the top, the window's top corners sitting inside them (4 mm inner radius, clear of the label corners); 3 grip grooves on the band
+    lip = [(32.5, H), (-32.5, H), (-32.5, H - 25.0), (-28.5, H - 25.0), (-28.5, H - 9.4), (28.5, H - 9.4), (28.5, H - 25.0), (32.5, H - 25.0)]
+    prism('lip', fillet(lip, [6, 6, 1.5, 1.5, 4, 4, 1.5, 1.5]), -1.2, 1.3, m.black, bevel=0.6)
+    for y in (H - 4.6, H - 6.0, H - 7.4):
+        prism('lipgroove', rr(-16, y - 0.28, 16, y + 0.28, 0.28), 1.0, 1.32, m.black_matte, bevel=0.05)
     # face plate with the recessed label window
     prism('face', rr(-31.5, 2, 31.5, H - 9.0, 3), -1.2, 0, m.black, bevel=0.5, holes=[fillet([(-28.3, 16.8), (28.3, 16.8), (28.3, 58.2), (-28.3, 58.2)], [3.0, 3.0, 6.0, 6.0])])
     prism('windowfloor', rr(-29.3, 15.8, 29.3, 59.2, 3.0), -1.3, -0.8, m.black_matte, bevel=0.1)
