@@ -1,10 +1,10 @@
 # psp: cart3d model psp (tools/cart3d), seen 0 degrees from above.
-# Shell is 331x331 RGBA, downscaled from a 960 px master. Real cart 64.0x64.0 mm.
+# Shell is 336x331 RGBA, downscaled from a 960 px master. Real cart 65.0x64.0 mm.
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
-x = 22
-y = 20
-w = 287
-h = 286
+x = 25
+y = 22
+w = 286
+h = 287
 rotation = 0.0
-aspect = 1.0035
+aspect = 0.9965
