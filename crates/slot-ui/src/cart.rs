@@ -208,7 +208,8 @@ pub fn fitted_label(cart: &Cart, w: u32, h: u32) -> Option<Vec<u8>> {
     } else if cart.platform == Platform::Vectrex {
         art::vectrex_cover(path, w, h)
     } else {
-        art::cover(path, w, h)
+        let (src, sw, sh) = art::decode(path)?;
+        art::label_cover_rgba(&src, sw, sh, w, h)
     }
 }
 
@@ -227,7 +228,7 @@ pub fn fitted_label_rgba(
     } else if cart.platform == Platform::Vectrex {
         art::vectrex_cover_rgba(src, sw, sh, w, h)
     } else {
-        art::cover_rgba(src, sw, sh, w, h)
+        art::label_cover_rgba(src, sw, sh, w, h)
     }
 }
 
