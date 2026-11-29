@@ -37,8 +37,10 @@ class _Mats:
         self.ink = principled('sticker ink', (0.10, 0.08, 0.06), rough=0.6)
         self.paper = m.paper
 
-def _screw(M, x, y, zb, r=1.9, bit='gamebit'):
-    """A screw in the back (outer face at zb, facing -z)."""
+def _screw(M, x, y, zb, r=1.9, bit='gamebit', boss=False):
+    """A screw in the back (outer face at zb, facing -z). boss: a low round pad it sits in, as on Game Boy shells."""
+    if boss:
+        prism('screwboss', rr(x - r * 2.3, y - r * 2.3, x + r * 2.3, y + r * 2.3, r * 2.29), zb - 0.28, zb + 0.1, M.tint, bevel=0.14)
     prism('screwwell', _circle(x, y, r * 1.45), zb - 0.04, zb + 0.4, M.hole, bevel=0.1)
     prism('screw', _circle(x, y, r), zb - 0.30, zb + 0.2, M.steel, bevel=0.22)
     if bit == 'phillips':
@@ -55,8 +57,8 @@ def _screw(M, x, y, zb, r=1.9, bit='gamebit'):
             q = [(x + c * 0.0 - s * w, y + s * 0.0 + c * w), (x + c * L - s * w, y + s * L + c * w),
                  (x + c * L + s * w, y + s * L - c * w), (x + s * w, y - c * w)]
             prism('slot', q, zb - 0.34, zb - 0.29, M.hole, bevel=0.0)
-    else:
-        prism('slot', _circle(x, y, r * 0.42), zb - 0.34, zb - 0.29, M.hole, bevel=0.0)
+    else:   # a security (GameBit) socket round a steel pin
+        prism('slot', _circle(x, y, r * 0.52), zb - 0.34, zb - 0.29, M.hole, bevel=0.0, holes=[_rev(_circle(x, y, r * 0.2))])
 
 _TEX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'textures')
 
@@ -96,16 +98,48 @@ def _back_text(s, size, x, y, zb, mat, depth=0.35):
     ob.rotation_euler.y = math.pi
     return ob
 
-def _connector(M, x0, x1, hn, zpcb, pins, both=False):
-    """The board's edge in the open bottom of the shell: green board, gold fingers."""
-    t = 1.2 if both else 0.8
-    prism('pcb', rr(x0 - 1.0, 0.5, x1 + 1.0, hn + 5.0, 0.3), zpcb - t, zpcb, M.pcb, bevel=0.05)
+def _connector(M, x0, x1, hn, zpcb, pins, both=False, ybot=0.5):
+    """The board's edge in the open bottom of the shell: green board, gold fingers. ybot: where the board's edge ends
+    (0 = flush with the shell's bottom, so the console's pins reach the fingers with nothing in the way)."""
+    t = 1.6 if both else 0.8
+    if both: zpcb += 0.2                                # centred in the slot, whose middle is zpcb - 0.6
+    prism('pcb', rr(x0 - 1.0, ybot, x1 + 1.0, hn + 5.0, 0.3), zpcb - t, zpcb, M.pcb, bevel=0.05)
     pitch = (x1 - x0) / pins
     for i in range(pins):
         x = x0 + (i + 0.5) * pitch
-        prism('pin', rr(x - pitch * 0.32, 0.75, x + pitch * 0.32, hn - 0.3, 0.08), zpcb - t - 0.03, zpcb - t + 0.01, M.gold, bevel=0.0)
+        prism('pin', rr(x - pitch * 0.32, ybot + 0.12, x + pitch * 0.32, hn - 0.3, 0.08), zpcb - t - 0.03, zpcb - t + 0.01, M.gold, bevel=0.0)
         if both:
-            prism('pin', rr(x - pitch * 0.32, 0.75, x + pitch * 0.32, hn - 0.3, 0.08), zpcb - 0.01, zpcb + 0.03, M.gold, bevel=0.0)
+            prism('pin', rr(x - pitch * 0.32, ybot + 0.12, x + pitch * 0.32, hn - 0.3, 0.08), zpcb - 0.01, zpcb + 0.03, M.gold, bevel=0.0)
+
+
+def _clip_above(pts, y0):
+    """The part of a polygon with y >= y0 (Sutherland-Hodgman against one line)."""
+    res = []; n = len(pts)
+    for i in range(n):
+        a = pts[i]; b = pts[(i + 1) % n]
+        ia, ib = a[1] >= y0, b[1] >= y0
+        if ia: res.append((a[0], a[1]))
+        if ia != ib:
+            t = (y0 - a[1]) / (b[1] - a[1]); res.append((a[0] + (b[0] - a[0]) * t, y0))
+    return res
+
+def _fillet_view(f, pts, radii):
+    return fillet(_pts(f, pts), radii)
+
+def _notch_bottom(outline, radii, i, xa, xb, hv, r=0.5):
+    """Cut a window into a shell outline from its bottom edge (between points i and i+1, x increasing, y down in view
+    units): the window is part of the outline itself, so it is open to the bottom edge with nothing left below it."""
+    yb = outline[i][1]
+    pts = list(outline[:i + 1]) + [(xa, yb), (xa, yb - hv), (xb, yb - hv), (xb, yb)] + list(outline[i + 1:])
+    rad = list(radii[:i + 1]) + [0, r, r, 0] + list(radii[i + 1:])
+    return pts, rad
+
+def _stepped_back(M, outb, T, zs, band, step, bevel=0.5):
+    """The back half of a Game Boy, Color or Advance Game Pak, as the real shells are made: the lower band steps down
+    (recessed by `step`) all the way across, and in it the board's edge sits flush with the bottom, its fingers open to
+    the back and to the bottom edge (outb already carries the window). No plastic below or in front of them."""
+    prism('back', outb, -T + step, zs, M.tint, bevel=bevel)
+    prism('backtop', _clip_above(outb, band), -T, -T + step, M.tint, bevel=min(0.3, step * 0.4))
 
 # ------------------------------------------------------------------ Game Boy (DMG / dual / GBC)
 def _gb(m, rounded):
@@ -116,12 +150,15 @@ def _gb(m, rounded):
     T = 7.7; zs = -T * 0.55                            # the seam: front half is the deeper one
     if rounded:
         # gbc_cart.svg: the top corners are 18-unit arcs, the bottom ones 4.3 x 3.4
-        outline = _pts(f, [(6.5, 259), (233.5, 259), (233.5, 0), (6.5, 0)])
-        out = fillet(outline, [0.95, 0.95, 18 * k, 18 * k])
+        _ol = [(6.5, 259), (233.5, 259), (233.5, 0), (6.5, 0)]; _rl = [0.95, 0.95, 18 * k, 18 * k]
+        outline = _pts(f, _ol)
+        out = fillet(outline, _rl)
     else:
-        outline = _pts(f, [(6.5, 2.4), (6.5, 255.6), (10.8, 259), (229.2, 259), (233.5, 255.6), (233.5, 16.5),
-                           (228.7, 11.5), (213.9, 11.5), (213.1, 10.7), (213.1, 4), (208.9, 0), (9.8, 0)])
-        out = fillet(outline, [0.8, 1.0, 0, 0, 1.0, 1.2, 0.3, 0.2, 0.3, 1.0, 0, 0.8])
+        _ol = [(6.5, 2.4), (6.5, 255.6), (10.8, 259), (229.2, 259), (233.5, 255.6), (233.5, 16.5),
+               (228.7, 11.5), (213.9, 11.5), (213.1, 10.7), (213.1, 4), (208.9, 0), (9.8, 0)]
+        _rl = [0.8, 1.0, 0, 0, 1.0, 1.2, 0.3, 0.2, 0.3, 1.0, 0, 0.8]
+        outline = _pts(f, _ol)
+        out = fillet(outline, _rl)
     # front half, then the face plate carrying the label well, logo oval and arrow as holes
     prism('front', out, zs, -0.5, M.tint, bevel=0.55)
     lab = (35.28, 75.37, 204.96, 224.8)                # gb_label_panel of the viewBox
@@ -151,14 +188,14 @@ def _gb(m, rounded):
         for x in (12.82, 224.93):
             prism('cut', _box(f, x, 111.3, x + 2.25, 257.8, 0.25), -0.56, -0.53, M.hole, bevel=0.0)
     # back half: open at the bottom over the fingers, so the board shows from behind and below
-    bx0, bx1 = f(32, 0)[0], f(208, 0)[0]
-    hn = 6.0
-    back = fillet(outline, 0) if False else out
-    notch = [(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)]
-    prism('back', out, -T, zs, M.tint, bevel=0.55, holes=[_rev(fillet(notch, [0.5, 0.5, 0.8, 0.8]))])
-    _connector(M, bx0 + 1.6, bx1 - 1.6, hn, zs + 0.0, 32)
-    # back mouldings: the screw near the bottom, Nintendo and MADE IN JAPAN, a small sticker
-    _screw(M, 0.0, 12.0, -T, r=1.7)
+    bx0, bx1 = f(18, 0)[0], f(222, 0)[0]                # the board spans most of the width (about 86%)
+    hn = 6.0; band = 9.0
+    if rounded: outb, rb = _notch_bottom(_ol, _rl, 0, 18, 222, hn / k, 0.6)
+    else:       outb, rb = _notch_bottom(_ol, _rl, 2, 18, 222, hn / k, 0.6)
+    _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.9, bevel=0.55)
+    _connector(M, bx0 + 1.2, bx1 - 1.2, hn, zs + 0.0, 32, ybot=0.0)
+    # back mouldings: the screw above the step, Nintendo and MADE IN JAPAN, a small sticker
+    _screw(M, 0.0, 14.4, -T, r=1.7, boss=True)
     _back_text('Nintendo', 4.2, 0.0, 56.0, -T, M.tint)
     _back_text('MADE IN JAPAN', 2.0, 0.0, 19.0, -T, M.tint, depth=0.25)
     _sticker(M, -17.0, 26.0, 17.0, 46.0, -T, lines=6)
@@ -182,9 +219,11 @@ def gba_classic(m):
     f = _map(VW, VH, k, k)
     T = 8.0; zs = -T * 0.55
     # cart.svg: the top corners are ~12-unit round arcs
-    outline = _pts(f, [(0, 0), (0, 25.6), (3.9, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
-                       (233.5, 28.9), (236.1, 28.9), (240, 25.6), (240, 0)])
-    out = fillet(outline, [11.8 * k, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * k])
+    _ol = [(0, 0), (0, 25.6), (3.9, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
+           (233.5, 28.9), (236.1, 28.9), (240, 25.6), (240, 0)]
+    _rl = [11.8 * k, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * k]
+    outline = _pts(f, _ol)
+    out = fillet(outline, _rl)
     prism('front', out, zs, -0.5, M.tint, bevel=0.5)
     lab = (32.4, 32.57, 210.0, 124.36)               # label_panel of the viewBox
     well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
@@ -201,13 +240,13 @@ def gba_classic(m):
         arc.append(f(x, y))
     prism('crescent', arc, 0.0, 0.45, M.tint, bevel=0.15)
     etext('GAME BOY ADVANCE', 1.9, f(120, 18.5)[0], f(120, 18.5)[1], -0.05, 0.42, M.tint, spacing=1.05)
-    bx0, bx1 = f(40, 0)[0], f(200, 0)[0]; hn = 4.5
-    notch = [(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)]
-    prism('back', out, -T, zs, M.tint, bevel=0.5, holes=[_rev(fillet(notch, [0.4, 0.4, 0.6, 0.6]))])
-    _connector(M, bx0 + 1.4, bx1 - 1.4, hn, zs, 32)
-    _screw(M, 0.0, 22.5, -T, r=1.5, bit='tri')
+    bx0, bx1 = f(22, 0)[0], f(218, 0)[0]; hn = 5.0; band = 7.5
+    outb, rb = _notch_bottom(_ol, _rl, 5, 22, 218, hn / k, 0.5)
+    _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.8, bevel=0.5)
+    _connector(M, bx0 + 1.2, bx1 - 1.2, hn, zs, 32, ybot=0.0)
+    _screw(M, 0.0, 22.5, -T, r=1.5, bit='tri', boss=True)
     _back_text('Nintendo', 3.4, 0.0, 29.6, -T, M.tint)
-    _sticker(M, -21.0, 6.4, 21.0, 18.5, -T, lines=4)
+    _sticker(M, -21.0, 9.2, 21.0, 18.2, -T, lines=4)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
     return dict(view_tilt=0, size_mm=(57.5, 35.0, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
@@ -227,11 +266,11 @@ def nes_classic(m):
     # the slot along the bottom between the halves, the board in it, fingers on both faces
     bx0, bx1 = f(10, 0)[0], f(230, 0)[0]; hn = 9.0
     core = [p for p in out]
-    prism('front', out, zc + 1.6, -0.6, M.tint, bevel=0.9)
-    prism('core', out, zc - 1.6, zc + 1.6, M.tint, bevel=0.2,
+    prism('front', out, zc + 2.4, -0.6, M.tint, bevel=0.9)
+    prism('core', out, zc - 2.4, zc + 2.4, M.tint, bevel=0.2,
           holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
-    prism('back', out, -T, zc - 1.6, M.tint, bevel=0.9)
-    _connector(M, bx0 + 2.0, bx1 - 2.0, hn, zc + 0.6, 36, both=True)
+    prism('back', out, -T, zc - 2.4, M.tint, bevel=0.9)
+    _connector(M, bx0 + 2.0, bx1 - 2.0, hn, zc + 0.6, 36, both=True, ybot=0.3)
     # face: grip panel with its ribs on the left, label well open over the top, arrow
     lab = (93.2, 1.15, 207.8, 193.8)                  # nes_label_panel of the viewBox
     face = _pts(f, [(0, 2.5), (22, 2.5), (22, 0), (91, 0), (91, 196), (210, 196), (210, 0), (218, 0), (218, 2.5), (240, 2.5),
@@ -272,10 +311,10 @@ def famicom_classic(m):
     outline = _pts(f, [(20.5, 146.5), (219.5, 146.5), (228, 155), (228, 270.7), (219.9, 270.7), (219.9, 288), (20.1, 288), (20.1, 270.7), (12, 270.7), (12, 155)])
     out = fillet(outline, [1.2, 1.2, 0.8, 0.4, 0.3, 0.8, 0.8, 0.3, 0.4, 0.8])
     bx0, bx1 = f(26, 0)[0], f(214, 0)[0]; hn = 7.0
-    prism('front', out, zc + 1.5, -0.5, M.tint, bevel=0.9)
-    prism('core', out, zc - 1.5, zc + 1.5, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
-    prism('back', out, -T, zc - 1.5, M.tint, bevel=0.9)
-    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 30, both=True)
+    prism('front', out, zc + 2.4, -0.5, M.tint, bevel=0.9)
+    prism('core', out, zc - 2.4, zc + 2.4, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 2.4, M.tint, bevel=0.9)
+    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 30, both=True, ybot=0.3)
     lab = (27.1, 160.7, 212.9, 256.9)
     prism('face', out, -0.55, 0.0, M.tint, bevel=0.3, holes=[_rev(_box(f, lab[0] - 1.6, lab[1] - 1.6, lab[2] + 1.6, lab[3] + 1.6, 0.8))])
     flat('label', _box(f, *lab, 0.6), -0.45, m.paper)
@@ -302,11 +341,11 @@ def snes_classic(m):
     outline = _pts(f, [(39, 0), (201, 0), (203, 2), (203, 6), (237, 6), (240, 9), (240, 151), (237, 154), (203, 154), (203, 157),
                        (37, 157), (37, 154), (3, 154), (0, 151), (0, 9), (3, 6), (37, 6), (37, 2)])
     out = fillet(outline, [0.6, 0.6, 0.3, 0.3, 0.8, 0.8, 0.8, 0.8, 0.3, 0.2, 0.2, 0.3, 0.8, 0.8, 0.8, 0.8, 0.3, 0.3])
-    bx0, bx1 = f(48, 0)[0], f(192, 0)[0]; hn = 8.0
-    prism('front', out, zc + 1.6, -0.6, M.tint, bevel=1.0)
-    prism('core', out, zc - 1.6, zc + 1.6, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
-    prism('back', out, -T, zc - 1.6, M.tint, bevel=1.0)
-    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True)
+    bx0, bx1 = f(30, 0)[0], f(210, 0)[0]; hn = 8.0
+    prism('front', out, zc + 3.2, -0.6, M.tint, bevel=1.0)
+    prism('core', out, zc - 3.2, zc + 3.2, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 3.2, M.tint, bevel=1.0)
+    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True, ybot=0.3)
     lab = (47.0, 0.5, 191.3, 66.7)                     # snes_label_panel of the viewBox
     face = _pts(f, [(37, 2), (39, 0), (44.8, 0), (44.8, 68.9), (193.5, 68.9), (193.5, 0), (201, 0), (203, 2), (203, 6), (237, 6), (240, 9),
                     (240, 151), (237, 154), (203, 154), (203, 157), (37, 157), (37, 154), (3, 154), (0, 151), (0, 9), (3, 6), (37, 6)])
@@ -345,11 +384,11 @@ def snes_pal_classic(m):
     T = 20.0; zc = -T / 2.0
     outline = _pts(f, [(45.2, 0), (194.9, 0), (194.9, 2), (224, 2), (230, 8), (230, 151), (224, 157), (16, 157), (10, 151), (10, 8), (16, 2), (45.2, 2)])
     out = fillet(outline, [0.4, 0.4, 0.4, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 0.4])
-    bx0, bx1 = f(40, 0)[0], f(200, 0)[0]; hn = 8.0
-    prism('front', out, zc + 1.6, -0.6, M.tint, bevel=1.4)
-    prism('core', out, zc - 1.6, zc + 1.6, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
-    prism('back', out, -T, zc - 1.6, M.tint, bevel=1.4)
-    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True)
+    bx0, bx1 = f(49, 0)[0], f(191, 0)[0]; hn = 8.0
+    prism('front', out, zc + 3.2, -0.6, M.tint, bevel=1.4)
+    prism('core', out, zc - 3.2, zc + 3.2, M.tint, bevel=0.2, holes=[_rev([(bx0, -0.01), (bx1, -0.01), (bx1, hn), (bx0, hn)])])
+    prism('back', out, -T, zc - 3.2, M.tint, bevel=1.4)
+    _connector(M, bx0 + 2, bx1 - 2, hn, zc + 0.6, 31, both=True, ybot=0.3)
     lab = (29.5, 10.5, 210.8, 72.5)
     prism('face', out, -0.7, 0.0, M.tint, bevel=0.5, holes=[_rev(_box(f, lab[0] - 1.8, lab[1] - 1.8, lab[2] + 1.8, lab[3] + 1.8, 1.2)),
                                                             _rev(_box(f, 92.0, 118.0, 148.0, 156.0, 6.0))])
@@ -360,13 +399,16 @@ def snes_pal_classic(m):
     _sticker(M, -28.0, 28.0, 28.0, 52.0, -T, lines=6)
     _back_text('Nintendo', 5.4, 0.0, 62.0, -T, M.tint)
     _back_text('MADE IN JAPAN', 2.4, 0.0, 18.0, -T, M.tint, depth=0.25)
-    for x in (-38.0, 38.0):
-        _screw(M, x, 14.0, -T, r=2.0)
+    for x in (30.0, 210.0):                            # the two GameBit screws, front bottom corners
+        cx, cy = f(x, 144.0)
+        prism('screwwell', _circle(cx, cy, 2.3), -0.75, 0.05, M.hole, bevel=0.1, holes=[_rev(_circle(cx, cy, 1.75))])
+        prism('screw', _circle(cx, cy, 1.7), -0.8, 0.12, M.steel, bevel=0.25)
+        prism('slot', _circle(cx, cy, 0.95), 0.10, 0.135, M.hole, bevel=0.0, holes=[_rev(_circle(cx, cy, 0.45))])
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
     return dict(view_tilt=0, size_mm=(110.0, 78.5, T), label_mm=((lab[2] - lab[0]) * k, (lab[3] - lab[1]) * k),
                 frame_box=(fx0, fy0, fx1, fy1), tint=True,
                 notes='PAL / Super Famicom cassette: rounder, label well across the top, grip lines and finger recess below, '
-                      'screws on the back, 62 fingers.')
+                      'GameBit screws in the front bottom corners, 62 fingers.')
 
 # ------------------------------------------------------------------ PlayStation disc
 def ps1_disc(m):

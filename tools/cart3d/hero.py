@@ -60,7 +60,11 @@ def fit(fill=0.78):
         if abs(k - 1) < 0.005: break
     cam.shift_x = (max(xs) + min(xs)) / 2 - 0.5
     cam.shift_y = ((max(ys) + min(ys)) / 2 - 0.5) * AR
-for fname, yaw in (('hero-front.png', 18), ('hero-back.png', 180 + 28)):
-    pivot.rotation_euler.y = math.radians(yaw); bpy.context.view_layer.update()
+VIEWS = [('hero-front.png', 18, 0), ('hero-back.png', 180 + 28, 0)]
+if os.environ.get('CART3D_BOTTOM'):      # QA views of the connector end: the bottom edge, tipped toward the camera
+    VIEWS = [('hero-bottom-back.png', 180 + 28, -float(os.environ['CART3D_BOTTOM'])), ('hero-bottom-front.png', 18, -float(os.environ['CART3D_BOTTOM']))]
+for fname, yaw, pitch in VIEWS:
+    pivot.rotation_mode = 'YXZ'      # spin about the cart's own vertical first, then tip it toward or away from the camera
+    pivot.rotation_euler = (math.radians(pitch), math.radians(yaw), 0); bpy.context.view_layer.update()
     fit()
     sc.render.filepath = os.path.join(out, fname); bpy.ops.render.render(write_still=True)

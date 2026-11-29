@@ -17,6 +17,13 @@ fingers; back with two GameBit screws, the printed back label and the dust-cover
 others are `legacy/carts.py`, `carts_classic.py` and `carts_backs.py` (fronts, then backs:
 screws, stickers, moulded text, connector mouths).
 
+Contact ends are modelled to be reachable: the PCB's gold fingers run flush to the bottom edge with
+no plastic below them. The Game Boy family's back has a full-width stepped-down lower band (a
+shallow ledge, 0.8-0.9 mm) with the cartridge edge window cut into the outline, as on a real cart;
+the NES, Famicom and SNES slots are tall and wide enough for the board. SNES (US, PAL, Super
+Famicom) GameBit screws sit on the FRONT bottom corners; the NES, GB, GBC, GBA and N64 screws are on
+the back (checked against ConsoleMods and iFixit teardowns).
+
 `hero.py` renders 3/4 beauty shots (front and back) for previews. `save_src.py` copies a
 rendered model to `assets-src/carts/<sys>.blend`, textures pointing back here.
 

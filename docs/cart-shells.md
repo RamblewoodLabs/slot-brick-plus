@@ -195,7 +195,7 @@ Labels are kept at twice the window size.
 `assets/carts/model-gb` (notched DMG cart), `model-gbc` (rounded GBC cart), `model-gba`,
 `model-nes`, `model-famicom`, `model-snes` (US), `model-snes-pal` (PAL / Super Famicom) and
 `model-ps1` (the disc) are renders of full 3D models (`scripts/carts_classic.py`): moulded
-lettering, label well, the GB notch and screw, the SNES ridges, the NES ribs, every side, the
+lettering, label well, the GB notch and screw (the GB family has a stepped lower back with flush contacts), the SNES ridges and front screws, the NES ribs, every side, the
 back (screws, stickers, moulded text) and the connector end with its board. Each is rendered at
 the size of the face `cart.rs`/`disc.rs` used to draw, so the label window, the fitted label and
 the slot are where they were.
