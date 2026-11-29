@@ -244,23 +244,16 @@ def atari2600(m):
     # side profile: flat front, the top 9 mm angles back toward the end that sticks out
     prof = fillet([(0, -T), (H, -T), (H, -7.0), (H - 9.0, 0), (0, 0)], [2, 2, 2, 3, 2])
     prism('body', prof, -W / 2, W / 2, m.black, bevel=1.5, mw=yz_matrix())
-    # ribbed grips down both sides of the face, by the angled top
-    for side in (-1, 1):
-        for i in range(12):
-            y = H - 12 - i * 2.3
-            x0, x1 = (35.2, 40.6) if side > 0 else (-40.6, -35.2)
-            prism('rib', rr(x0, y - 0.55, x1, y + 0.55, 0.4), -0.4, 0.55, m.black, bevel=0.3)
-    # ribs across the angled top surface
+    # photo (Atari Combat CX-2601, JoRgE-1987 CC BY-SA 4.0): the face borders beside the label are
+    # plain, and the angled top carries the recessed end-label frame, not ribs (grip ribs are on the back)
     ang = math.atan2(7.0, 9.0)
     tilt = Matrix.Translation((0, H - 9.0, 0)) @ Matrix.Rotation(-ang, 4, 'X')
-    for i in range(4):
-        s = 2.2 + i * 2.4
-        prism('toprib', rr(-30, s - 0.45, 30, s + 0.45, 0.3), 0, 0.5, m.black, bevel=0.25, mw=tilt)
+    prism('endframe', rr(-35.6, 1.4, 35.6, 10.2, 1.2), -0.25, 0.02, m.black_matte, bevel=0.15, mw=tilt)
     prism('recess', rr(-35.7, 4.1, 35.7, 90.6, 2.4), -0.3, 0.02, m.black, bevel=0.15)
     flat('label', rr(-34.925, 4.6, 34.925, 90.33, 2.0), 0.04, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(69.85, 85.73),
                 notes='Atari CX-style 2600 shell 82x98x20 mm (AtariAge/ConsoleMods). Front label 2.75x3.375 in (AtariAge spec). '
-                      'Top 9 mm angled back with grip ribs; Activision/Parker/US Games shells differ slightly.')
+                      'Top 9 mm angled back with the recessed end-label frame; plain face borders; Activision/Parker/US Games shells differ slightly.')
 
 def atari7800(m):
     W, H, T = 82.0, 98.0, 20.0
