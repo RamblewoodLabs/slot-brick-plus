@@ -469,12 +469,14 @@ def nds(m):
     # overall 3.64 mm including the 0.2 mm top ridge and the 0.35 mm moulded back text
     zb = -T + 0.55
     prism('card', fillet(out, [0.8, 0.8, 0.2, 0.3, 0.3, 0.2, 1.6, 1.6]), zb, 0, dark, bevel=0.3)
-    prism('ridge', rr(-W / 2, H - 3.2, W / 2, H, 1.6), zb, 0.2, dark, bevel=0.15)
+    # photo: thin frame at the top, label high on the face, a ~5 mm bottom ledge with a small arrow
+    prism('ridge', rr(-W / 2, H - 1.4, W / 2, H, 1.2), zb, 0.2, dark, bevel=0.12)
+    prism('arrow', [(-1.3, 3.0), (1.3, 3.0), (0.0, 1.7)], -0.02, 0.06, principled('ds arrow', (0.01, 0.01, 0.012), rough=0.6), bevel=0.0)
     for i in range(17):
         x = -14.4 + i * 1.8
         prism('pin', rr(x - 0.6, 0.6, x + 0.6, 4.2, 0.2), zb - 0.05, zb + 0.02, m.gold, bevel=0.02)
     # Nintendo label template NTR-62-0147-001D: 26.3 x 28.5 mm, lower-left corner square-cut
-    flat('label', fillet([(-13.15, 2.5), (13.15, 2.5), (13.15, 31.0), (-13.15, 31.0)], [0.0, 1.0, 1.0, 1.0]), 0.03, m.paper)
+    flat('label', fillet([(-13.15, 4.6), (13.15, 4.6), (13.15, 33.1), (-13.15, 33.1)], [0.0, 1.0, 1.0, 1.0]), 0.03, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(26.3, 28.5),
                 notes='Nintendo DS card 33 W x 35 H x 3.64 mm (portrait; GameVerifying caliper 3.64 +/-0.02). Contacts are on the back at the connector end, so the card '
                       'goes in label up with the contacts facing away, as on the DS; label from the ScreenScraper card scans.')

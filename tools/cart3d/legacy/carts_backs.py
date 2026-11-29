@@ -140,8 +140,8 @@ def _dress(name, info):
     if spec.get('umd'):
         cx, cy = (x0 + x1) / 2, y1 - w / 2 + 0.5
         circ = lambda r, n=96: [(cx + math.cos(2 * math.pi * k / n) * r, cy + math.sin(2 * math.pi * k / n) * r) for k in range(n)]
-        dm = principled('umd data side', (0.60, 0.60, 0.66), rough=0.10, metal=1.0, coat=0.8)
-        hubm = principled('umd hub', (0.70, 0.70, 0.72), rough=0.25, metal=1.0)
+        dm = principled('umd data side', (0.26, 0.26, 0.30), rough=0.16, metal=1.0, coat=0.5)
+        hubm = principled('umd hub', (0.40, 0.40, 0.42), rough=0.3, metal=1.0)
         prism('discrim', circ(30.3), zb - 0.14, zb + 0.6, M.hole, bevel=0.1, holes=[_rev(circ(29.6))])
         prism('discdata', circ(29.6), zb - 0.06, zb + 0.6, dm, bevel=0.05)
         prism('hubring', circ(10.5, 64), zb - 0.12, zb + 0.6, M.hole, bevel=0.05, holes=[_rev(circ(9.6, 64))])
@@ -152,7 +152,7 @@ def _dress(name, info):
         prism('readslot', rr(sx0, cy - 4.2, sx1, cy + 4.2, 0.4), zb - 0.16, zb + 0.6, M.hole, bevel=0.05,
               holes=[_rev(rr(sx0 + 0.7, cy - 3.5, sx1, cy + 3.5, 0.3))])
         prism('readdisc', rr(sx0 + 0.7, cy - 3.5, sx1, cy + 3.5, 0.3), zb - 0.09, zb + 0.6,
-              principled('umd bare disc', (0.42, 0.42, 0.47), rough=0.12, metal=1.0), bevel=0.0)
+              principled('umd bare disc', (0.18, 0.18, 0.21), rough=0.16, metal=1.0), bevel=0.0)
         tri = [(cx - 2.4, y1 - 1.6), (cx + 2.4, y1 - 1.6), (cx, y1 - 3.6)]
         prism('tri', tri, zb - 0.08, zb + 0.2, M.hole, bevel=0.0)
         for u in (-0.40, 0.40):
