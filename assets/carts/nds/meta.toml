@@ -1,10 +1,10 @@
 # nds: cart3d model nds (tools/cart3d), seen 6 degrees from above.
-# Shell is 348x331 RGBA, downscaled from a 960 px master. Real cart 35.0x33.0 mm.
+# Shell is 312x331 RGBA, downscaled from a 960 px master. Real cart 33.0x35.0 mm.
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
-x = 19
-y = 47
-w = 310
-h = 267
+x = 37
+y = 46
+w = 238
+h = 256
 rotation = 0.0
-aspect = 1.1610
+aspect = 0.9297
