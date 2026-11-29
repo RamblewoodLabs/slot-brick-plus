@@ -3,7 +3,7 @@
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
 x = 37
-y = 46
+y = 27
 w = 238
 h = 256
 rotation = 0.0
