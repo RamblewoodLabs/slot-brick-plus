@@ -162,7 +162,7 @@ def _gb(m, rounded):
     # front-bottom window over the gold fingers, as on a real DMG/GBC
     # (Evan-Amos Nintendo-Game-Boy-Cartridge.jpg). Starts 0.3 mm above y=0 so the
     # bevel cannot grow a lip below the cart (the earlier GB lip bug).
-    hn_front = 6.0
+    hn_front = 2.4
     finger_win = _box(f, 20.0, VH - (hn_front / ky), 220.0, VH - (0.3 / ky), 0.3)
     # front half, then the face plate carrying the label well, logo oval and arrow as holes
     prism('front', out, zs, -0.5, M.tint, bevel=0.55, holes=[_rev(finger_win)])
@@ -231,7 +231,7 @@ def gba_classic(m):
     out = fillet(outline, _rl)
     # front-bottom window over the gold fingers (Evan-Amos GBA cartridge).
     # 0.3 mm above y=0 so the bevel cannot grow a lip below the cart.
-    hn_front = 5.0
+    hn_front = 2.2
     finger_win = _box(f, 22.0, VH - (hn_front / ky), 218.0, VH - (0.3 / ky), 0.3)
     prism('front', out, zs, -0.5, M.tint, bevel=0.5, holes=[_rev(finger_win)])
     lab = (35.20, 34.15, 207.20, 122.78)              # 43 x 22 mm
