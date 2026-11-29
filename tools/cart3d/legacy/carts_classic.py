@@ -241,7 +241,7 @@ def gba_classic(m):
     prism('front', out, zs, -0.5, M.tint, bevel=0.5, holes=[_rev(finger_win)])
     lab = (35.20, 34.15, 207.20, 122.78)              # 43 x 22 mm
     well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
-    arrow = _pts(f, [(97.9, 127.2), (141.0, 127.2), (119.4, 136.6)])
+    arrow = _pts(f, [(99.5, 125.9), (139.3, 125.9), (119.4, 131.5)])   # kept clear of the finger window (holes must not overlap)
     # the crescent grip along the top edge
     arc = []
     for i in range(21):
@@ -251,8 +251,9 @@ def gba_classic(m):
         t = i / 20.0; x = 33.0 + (207.0 - 33.0) * t; y = 22.4 - 11.0 * math.sin(math.pi * t) + 0.4
         arc.append(f(x, y))
     def _area(p): return sum(p[n][0] * p[(n + 1) % len(p)][1] - p[(n + 1) % len(p)][0] * p[n][1] for n in range(len(p)))
-    arc_hole = arc if (_area(arc) > 0) == (_area(_rev(well)) > 0) else _rev(arc)
-    prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow), _rev(finger_win), arc_hole])
+    arc_hole = arc if (_area(arc) > 0) != (_area(_rev(well)) > 0) else _rev(arc)
+    # bevel kept at 0.1: with 0.32 the curve offset flips the fill once there are 3+ holes and the face covered the label
+    prism('face', out, -0.55, 0.0, M.tint, bevel=0.1, holes=[_rev(well), _rev(arrow), _rev(finger_win), arc_hole])
     flat('label', _box(f, *lab, 0.5), -0.42, m.paper)
     # the thumb crescent is a recessed groove (~0.9 mm) with the mark raised on its floor
     prism('crescentfloor', arc, -0.9, -0.5, M.tint, bevel=0.1)
