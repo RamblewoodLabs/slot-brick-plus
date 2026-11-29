@@ -1,0 +1,54 @@
+# Spec for Super Famicom / PAL SNES (model-snes-pal). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "model-snes-pal"
+name = "Super Famicom / PAL SNES"
+kind = "cart"
+
+[shell]
+w_mm = 130.0
+h_mm = 86.0
+d_mm = 20.0
+
+[label]
+w_mm = 104.0
+h_mm = 36.0
+corner_r_mm = 3.8
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 110.0
+h_mm = 78.5
+d_mm = 20.0
+label_w_mm = 90.65
+label_h_mm = 31.0
+# delta vs spec: shell -20.00 -7.50 +0.00, label -13.35 -5.00
+
+[features]
+screws = {count=2, type="3.8 mm GameBit", face="front", position="bottom corners", finish="polished"}
+shape = "rounder, no US-style grooved wings; label well across the top; grip lines and finger recess below"
+contacts = {pins=62, location="bottom mouth, double-sided"}
+plastic = "opaque grey (colored specials exist in Japan)"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "130 x 86 x 20 (5 x 3.39 x 0.79 in)"
+name = "Wikipedia Super NES Game Pak"
+url = "https://en.wikipedia.org/wiki/Super_Nintendo_Entertainment_System_Game_Pak"
+note = """PAL/JP"""
+
+[sources.label]
+[[sources.label.item]]
+value = "104 x 36, r=3.8 (3.8w x 4h)"
+name = "ConsoleMods Cart Labels / Minimax"
+url = "https://minimax-converter.com/tools/create-game-cartridge-label/"
+[[sources.label.item]]
+value = "104.394 mm wide, r=3.175"
+name = "Stone Age Gamer JP/EU template"
+url = "https://stoneagegamer.com/super-everdrive-sd2snes-label.html"
+
+disagreements = """
+No ConsoleMods caliper row was quoted for PAL. Wikipedia 130 x 86 x 20 is the adopted shell. Current model 110 x 78.5 x 20 is ~15% small in W and ~9% in H; label 90.65 x 31 vs 104 x 36. Same class of error as the US cart.
+"""
+
+notes = """Same front-screw layout as the US cart."""
+

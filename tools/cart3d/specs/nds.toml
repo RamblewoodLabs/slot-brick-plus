@@ -1,0 +1,51 @@
+# Spec for Nintendo DS (nds). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "nds"
+name = "Nintendo DS"
+kind = "cart"
+
+[shell]
+w_mm = 35.0
+h_mm = 33.0
+d_mm = 3.8
+
+[label]
+w_mm = 32.6
+h_mm = 28.2
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 35.0
+h_mm = 33.0
+d_mm = 3.8
+label_w_mm = 32.6
+label_h_mm = 28.2
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+plastic = "typically dark grey / black, printed face, no external screws (ultrasonic weld)"
+contacts = {location="short edge, gold, recessed slightly"}
+
+[sources.shell]
+[[sources.shell.item]]
+value = "33.0 x 35.0 x 3.8"
+name = "Nintendo DS media specifications (widely cited, e.g. Wikipedia / console repair guides)"
+url = "https://en.wikipedia.org/wiki/Nintendo_DS"
+note = """Cards are 33.0 mm × 35.0 mm × 3.8 mm. Our W=35, H=33 matches: the 35 mm side is left-right as inserted."""
+
+[sources.label]
+[[sources.label.item]]
+value = "no published standard (Minimax skips DS)"
+name = "https://minimax-converter.com/tools/create-game-cartridge-label/"
+url = "https://minimax-converter.com/tools/create-game-cartridge-label/"
+[[sources.label.item]]
+value = "32.6 x 28.2"
+name = "current model, unverified"
+url = ""
+
+disagreements = """
+None on the shell. Label unverified.
+"""
+
+notes = """Shell matches the official figure exactly."""
+

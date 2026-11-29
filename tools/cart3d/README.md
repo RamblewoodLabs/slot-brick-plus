@@ -29,3 +29,12 @@ rendered model to `assets-src/carts/<sys>.blend`, textures pointing back here.
 
 Label art is never committed or saved in a .blend: the shelf and turn carry only the label's
 map, light and cover; each game's own art is laid on at run time.
+
+## Dimension specs and QA
+
+Real-world measurements for every system live in `specs/<sys>.toml` (sources and
+disagreements included). `specs/TOLERANCES.md` explains why the pass bar is
+±0.5 mm on the outline, ±0.3 mm on the label, and under 1 % on aspect ratio.
+
+    CART3D_PY=... blender -b -P tools/cart3d/qa_measure.py -- --all
+    blender -b -P tools/cart3d/qa_measure.py -- model-gbc model-snes

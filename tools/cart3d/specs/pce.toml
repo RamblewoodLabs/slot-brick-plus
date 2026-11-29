@@ -1,0 +1,47 @@
+# Spec for PC Engine / TurboGrafx-16 (HuCard) (pce). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "pce"
+name = "PC Engine / TurboGrafx-16 (HuCard)"
+kind = "card"
+
+[shell]
+w_mm = 53.0
+h_mm = 84.0
+d_mm = 2.0
+
+[label]
+w_mm = 47.2
+h_mm = 61.8
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 53.0
+h_mm = 84.0
+d_mm = 2.0
+label_w_mm = 47.2
+label_h_mm = 61.8
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+shape = "thin card, contacts on a short edge"
+plastic = "typically white / light (TurboGrafx US is often black or dark)"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "thin HuCard ~53 x 84 x 2"
+name = "current model; commonly cited credit-card-like HuCard"
+url = "https://en.wikipedia.org/wiki/HuCard"
+note = """No official mm table was found in this pass; the modelled size matches the well-known thin card"""
+
+[sources.label]
+[[sources.label.item]]
+value = "47.2 x 61.8"
+name = "current model, unverified"
+url = ""
+
+disagreements = """
+No independent caliper source in this pass. Keep 53 x 84 x 2 and flag for photo overlay.
+"""
+
+notes = """US TurboGrafx HuCards are the same envelope, often darker plastic."""
+

@@ -1,0 +1,46 @@
+# Spec for Arcade (marquee) (arcade). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "arcade"
+name = "Arcade (marquee)"
+kind = "marquee"
+
+[shell]
+w_mm = 260.0
+h_mm = 80.0
+d_mm = 14.0
+
+[label]
+w_mm = 251.6
+h_mm = 71.6
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 260.0
+h_mm = 80.0
+d_mm = 14.0
+label_w_mm = 251.6
+label_h_mm = 71.6
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+kind = "lit marquee, not a ROM cartridge"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "stylized slot-cabinet marquee, not a single historical cabinet"
+name = "Slot design"
+url = ""
+note = """Real arcade marquees vary widely; there is no one mm standard"""
+
+[sources.label]
+[[sources.label.item]]
+value = "251.6 x 71.6, almost the full face"
+name = "current model"
+url = ""
+
+disagreements = """
+Not applicable. Treat as a design size and keep it stable.
+"""
+
+notes = """No real-world caliper target."""
+
