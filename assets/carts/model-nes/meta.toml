@@ -1,5 +1,5 @@
 # model-nes: cart3d model nes (tools/cart3d), seen 0 degrees from above.
-# Shell is 276x331 RGBA, downscaled from a 960 px master. Real cart 120.6x133.0 mm.
+# Shell is 276x331 RGBA, downscaled from a 960 px master. Real cart 120.0x133.0 mm.
 # Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
 # shade.png (when present) multiplies the label with the light it would catch on the cart.
 x = 107
