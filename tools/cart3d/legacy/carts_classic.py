@@ -170,12 +170,16 @@ def _gb(m, rounded):
     well = _box(f, lab[0] - 2.2, lab[1] - 2.2, lab[2] + 2.2, lab[3] + 2.2, 0.9)
     oval = _box(f, 33.2, 16, 206.8, 64, 24 * ky * 0.999) if not rounded else None
     arrow = _pts(f, [(101.5, 230.3), (138.5, 230.3), (120, 251.8)])
-    holes = [_rev(well), _rev(arrow), _rev(finger_win)] + ([_rev(oval)] if oval else [])
+    holes = [_rev(well), _rev(arrow), _rev(finger_win)]
     prism('face', out, -0.55, 0.0, M.tint, bevel=0.35, holes=holes)
     flat('label', _box(f, *lab, 0.7), -0.42, m.paper)
     if oval:
-        etext('Nintendo', 3.6, f(80, 40)[0], f(80, 40)[1], -0.55, 0.5, M.tint, font=FONT)
-        etext('GAME BOY', 3.4, f(150, 40)[0], f(150, 40)[1], -0.55, 0.5, M.tint)
+        # Evan-Amos DMG cart: a raised oval rim (~0.4 mm) round raised 'Nintendo GAME BOY(TM)' lettering
+        inner = _box(f, 35.6, 18.4, 204.4, 61.6, 21.6 * ky * 0.999)
+        prism('oval', oval, 0.0, 0.40, M.tint, bevel=0.15, holes=[_rev(inner)])
+        etext('Nintendo', 4.2, f(78, 40)[0], f(78, 40)[1], 0.0, 0.40, M.tint, font=FONT)
+        etext('GAME BOY', 4.0, f(152, 40)[0], f(152, 40)[1], 0.0, 0.40, M.tint)
+        etext('TM', 1.2, f(196, 30)[0], f(196, 30)[1], 0.0, 0.25, M.tint)
     else:
         etext('GAME BOY COLOR', 3.3, f(120, 38)[0], f(120, 38)[1], -0.05, 0.45, M.tint)
         # the raised arch that follows the rounded top
@@ -224,9 +228,10 @@ def gba_classic(m):
     f = _map(VW, VH, kx, ky)
     T = 8.0; zs = -T * 0.55
     # cart.svg: the top corners are ~12-unit round arcs
-    _ol = [(0, 0), (0, 25.6), (3.9, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
-           (233.5, 28.9), (236.1, 28.9), (240, 25.6), (240, 0)]
-    _rl = [11.8 * kx, 0.4, 0.3, 0.2, 0.5, 0, 0, 0.5, 0.2, 0.3, 0.4, 11.8 * kx]
+    # Evan-Amos GBA cart: boxed shoulder wings with a square step, not a soft taper
+    _ol = [(0, 0), (0, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
+           (233.5, 28.9), (240, 28.9), (240, 0)]
+    _rl = [1.0, 0.25, 0.25, 0.5, 0, 0, 0.5, 0.25, 0.25, 1.0]
     outline = _pts(f, _ol)
     out = fillet(outline, _rl)
     # front-bottom window over the gold fingers (Evan-Amos GBA cartridge).
@@ -237,8 +242,6 @@ def gba_classic(m):
     lab = (35.20, 34.15, 207.20, 122.78)              # 43 x 22 mm
     well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
     arrow = _pts(f, [(97.9, 127.2), (141.0, 127.2), (119.4, 136.6)])
-    prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow), _rev(finger_win)])
-    flat('label', _box(f, *lab, 0.5), -0.42, m.paper)
     # the crescent grip along the top edge
     arc = []
     for i in range(21):
@@ -247,8 +250,13 @@ def gba_classic(m):
     for i in range(20, -1, -1):
         t = i / 20.0; x = 33.0 + (207.0 - 33.0) * t; y = 22.4 - 11.0 * math.sin(math.pi * t) + 0.4
         arc.append(f(x, y))
-    prism('crescent', arc, 0.0, 0.45, M.tint, bevel=0.15)
-    etext('GAME BOY ADVANCE', 1.9, f(120, 18.5)[0], f(120, 18.5)[1], -0.05, 0.42, M.tint, spacing=1.05)
+    def _area(p): return sum(p[n][0] * p[(n + 1) % len(p)][1] - p[(n + 1) % len(p)][0] * p[n][1] for n in range(len(p)))
+    arc_hole = arc if (_area(arc) > 0) == (_area(_rev(well)) > 0) else _rev(arc)
+    prism('face', out, -0.55, 0.0, M.tint, bevel=0.32, holes=[_rev(well), _rev(arrow), _rev(finger_win), arc_hole])
+    flat('label', _box(f, *lab, 0.5), -0.42, m.paper)
+    # the thumb crescent is a recessed groove (~0.9 mm) with the mark raised on its floor
+    prism('crescentfloor', arc, -0.9, -0.5, M.tint, bevel=0.1)
+    etext('GAME BOY ADVANCE', 1.9, f(120, 18.5)[0], f(120, 18.5)[1], -0.62, 0.42, M.tint, spacing=1.05)
     bx0, bx1 = f(22, 0)[0], f(218, 0)[0]; hn = 5.0; band = 7.5
     outb, rb = _notch_bottom(_ol, _rl, 5, 22, 218, hn / ky, 0.5)
     _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.8, bevel=0.5)
@@ -331,7 +339,7 @@ def famicom_classic(m):
         for i in range(7):
             y = f(0, 168 + i * 13)[1]
             x = f(12 if side < 0 else 228, 0)[0]
-            prism('grip', rr(x - 0.8, y - 0.6, x + 0.8, y + 0.6, 0.3), -T + 2.5, -2.5, M.tint, bevel=0.2)
+            prism('grip', rr(x - 0.05, y - 0.6, x + 0.05, y + 0.6, 0.05), -T + 2.5, -2.5, M.hole, bevel=0.0)
     _back_text('Nintendo', 5.0, 0.0, f(0, 196)[1], -T, M.tint)
     _back_text('MADE IN JAPAN', 2.4, 0.0, f(0, 252)[1], -T, M.tint, depth=0.25)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
@@ -361,6 +369,8 @@ def snes_classic(m):
     lower = _box(f, 44.8, 93.6, 193.5, 156.0, 0.6)
     prism('face', fillet(face, 0.3), -0.7, 0.0, M.tint, bevel=0.3, holes=[_rev(lower)])
     flat('label', _box(f, *lab, 0.5), -0.48, m.paper)
+    # photo (Thiago CA Leal): a raised bar runs down the middle of the finger recess, its sides angled
+    prism('recessbar', _pts(f, [(97.0, 93.6), (141.3, 93.6), (146.0, 156.0), (92.3, 156.0)]), -0.7, -0.02, M.tint, bevel=0.25)
     # wing grooves sit on the face (they were buried 0.7 mm under it before and never rendered)
     gm = principled('snes groove', (0.09, 0.09, 0.10), rough=0.7)
     for x in (36.0, 202.0):
@@ -404,9 +414,8 @@ def snes_pal_classic(m):
     prism('face', out, -0.7, 0.0, M.tint, bevel=0.5, holes=[_rev(_box(f, lab[0] - 1.8, lab[1] - 1.8, lab[2] + 1.8, lab[3] + 1.8, 1.2)),
                                                             _rev(_box(f, 92.0, 118.0, 148.0, 156.0, 6.0))])
     flat('label', _box(f, *lab, 1.0), -0.48, m.paper)
-    for i in range(6):                                 # the moulded grip lines below the label
-        y = 88.0 + i * 5.0
-        prism('rib', _box(f, 30.0, y, 210.0, y + 1.4, 0.4), 0.0, 0.4, M.tint, bevel=0.15)
+    for y in (88.0, 92.6):                             # SFC photo: a tight, prominent pair of grip lines
+        prism('rib', _box(f, 30.0, y, 210.0, y + 2.2, 0.6), 0.0, 0.75, M.tint, bevel=0.25)
     _sticker(M, -28.0, 28.0, 28.0, 52.0, -T, lines=6)
     _back_text('Nintendo', 5.4, 0.0, 62.0, -T, M.tint)
     _back_text('MADE IN JAPAN', 2.4, 0.0, 18.0, -T, M.tint, depth=0.25)

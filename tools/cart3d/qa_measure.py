@@ -138,7 +138,7 @@ def check(name):
     # on their declared design size only: bases, screens and frames are part of
     # the look and are not a manufacturing envelope.
     # Lynx (and similar) may set shell.mesh_overhang_mm for a thicker grip lip.
-    overhang = float(sh.get('mesh_overhang_mm', 1.5))
+    overhang = float(sh.get('mesh_overhang_mm', 0.0))  # TOLERANCES: mesh held to the same ±0.5 mm outline budget
     if kind not in ('console', 'marquee'):
         near(ms[0], sh.get('w_mm'), OUTLINE_TOL + overhang, 'mesh W')
         near(ms[1], sh.get('h_mm'), OUTLINE_TOL + overhang, 'mesh H')

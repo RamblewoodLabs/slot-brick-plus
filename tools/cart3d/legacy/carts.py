@@ -204,12 +204,15 @@ def mastersystem_card(m):
     # recessed panel, two staggered rows of gold contacts at the connector edge.
     W, H, T = 54.0, 85.5, 2.0
     prism('card', rr(-27, 0, 27, H, 3.0), -T, 0, m.black, bevel=0.45)
-    prism('panel', rr(-23.5, 9.4, 23.5, 27.5, 1.2), -0.25, 0.01, m.black_matte, bevel=0.08)
-    for row, (y0, y1, off) in enumerate(((1.0, 4.4, 0.0), (5.0, 8.4, 0.9))):
-        for i in range(19):
-            x = -20.7 + off + i * 2.2
-            if abs(x) > 21.5: continue
-            prism('pin', rr(x - 0.62, y0, x + 0.62, y1, 0.4), 0.0, 0.06, m.gold, bevel=0.02)
+    # photo (Evan-Amos Super Tennis card): a tall matte contact band at the bottom holding two
+    # separate, staggered rows of large pads, with the printed serial panel above it
+    prism('padband', rr(-24.0, 1.6, 24.0, 13.6, 1.0), -0.25, 0.01, m.black_matte, bevel=0.08)
+    prism('panel', rr(-23.5, 15.0, 23.5, 28.0, 1.2), -0.25, 0.01, m.black_matte, bevel=0.08)
+    for row, (y0, y1, off) in enumerate(((2.6, 6.8, 0.0), (8.0, 12.2, 1.2))):
+        for i in range(18):
+            x = -20.4 + off + i * 2.4
+            if abs(x) > 21.6: continue
+            prism('pin', rr(x - 0.75, y0, x + 0.75, y1, 0.35), 0.0, 0.06, m.gold, bevel=0.02)
     prism('recess', rr(-24.6, 29.6, 24.6, 83.2, 2.2), -0.2, 0.02, m.black, bevel=0.1)
     flat('label', rr(-24.0, 30.2, 24.0, 82.6, 2.0), 0.04, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(48, 52.4),
@@ -222,9 +225,11 @@ def gamegear(m):
                   [3, 2, 8, 6, 6, 8, 2, 3])
     prism('body', body, -T, -1.0, m.black, bevel=1.2)
     # thicker grip lip along the top edge
-    prism('lip', fillet([(-32.5, H - 8.6), (32.5, H - 8.6), (32.5, H), (-32.5, H)], [1, 1, 6, 6]), -1.2, 0.8, m.black, bevel=0.8)
+    # photo (CC0): the top grip is a thick lip whose lower edge arches down toward the sides
+    lipb = [(x, H - 8.6 - 2.4 * (x / 32.5) ** 2) for x in [32.5 - 65.0 * k / 16 for k in range(17)]]
+    prism('lip', fillet(lipb + [(-32.5, H), (32.5, H)], [1] + [0] * 15 + [1, 6, 6]), -1.2, 1.3, m.black, bevel=1.1)
     # face plate with the recessed label window
-    prism('face', rr(-31.5, 2, 31.5, H - 9.0, 3), -1.2, 0, m.black, bevel=0.5, holes=[rr(-28.3, 16.8, 28.3, 58.2, 3.0)])
+    prism('face', rr(-31.5, 2, 31.5, H - 9.0, 3), -1.2, 0, m.black, bevel=0.5, holes=[fillet([(-28.3, 16.8), (28.3, 16.8), (28.3, 58.2), (-28.3, 58.2)], [3.0, 3.0, 6.0, 6.0])])
     prism('windowfloor', rr(-29.3, 15.8, 29.3, 59.2, 3.0), -1.3, -0.8, m.black_matte, bevel=0.1)
     # moulded SEGA logo plate at the bottom
     prism('logoplate', rr(-14, 4.5, 14, 11.5, 3.5), 0, 0.35, m.black_matte, bevel=0.15)
@@ -298,7 +303,7 @@ def intellivision(m):
         mw = Matrix.Translation((side * W / 2, 0, 0)) @ Matrix.Rotation(side * math.pi / 2, 4, 'Y')
         for i in range(10):
             y = s + 3 + i * 2.6
-            prism('siderib', rr(-T + 3, y - 0.5, -3, y + 0.5, 0.3) if side < 0 else rr(3, y - 0.5, T - 3, y + 0.5, 0.3), -0.2, 0.5, m.intv, bevel=0.25, mw=mw)
+            prism('siderib', rr(-T + 3, y - 0.5, -3, y + 0.5, 0.3) if side < 0 else rr(3, y - 0.5, T - 3, y + 0.5, 0.3), -0.45, 0.05, m.intv, bevel=0.2, mw=mw)
     # end label on the 45-degree slope, in a raised frame
     ang = math.radians(45)
     slope = Matrix.Translation((0, 0, -s)) @ Matrix.Rotation(ang, 4, 'X')
@@ -350,10 +355,12 @@ def colecovision(m):
     # shallow step at the connector end.
     W, H, T = 89.0, 103.0, 18.0
     prism('body', rr(-W / 2, 0, W / 2, H, 3.0), -T, 0, m.black, bevel=1.4)
-    prism('apron', rr(-W / 2 + 3, 2.5, W / 2 - 3, 11.8, 1.0), -0.35, 0.02, m.black_matte, bevel=0.1)
-    prism('recess', rr(-41.6, 13.4, 41.6, 101.0, 2.0), -0.3, 0.02, m.black, bevel=0.15)
-    flat('label', rr(-40.9, 14.0, 40.9, 100.4, 1.5), 0.04, m.paper)
-    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(81.8, 86.4),
+    # photo (DrWhatIKnow, CC BY-SA 3.0): the label is ~80 % of the face width with a plain black
+    # border all round and a deeper apron at the connector end
+    prism('apron', rr(-W / 2 + 3, 2.5, W / 2 - 3, 15.6, 1.0), -0.35, 0.02, m.black_matte, bevel=0.1)
+    prism('recess', rr(-36.8, 18.2, 36.8, 98.8, 2.0), -0.3, 0.02, m.black, bevel=0.15)
+    flat('label', rr(-36.0, 19.0, 36.0, 98.0, 1.5), 0.04, m.paper)
+    return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(72.0, 79.0),
                 notes='ColecoVision cart ~89x103x18 mm (scan ratio 0.867 at the 89 mm width, AtariAge/ColecoVision.dk photos). '
                       'Label over the top 87 %, plain stepped apron at the connector end, which goes into the console.')
 
@@ -538,6 +545,52 @@ CARTS.update(colecovision=colecovision, atari5200=atari5200, atari800=atari800_f
              n64=n64, nds=nds, psp=psp_umd, vectrex_console=vectrex_console)
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'carts_classic.py')).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'carts_backs.py')).read())
+
+# QA pass 4: hold the *whole* model (raised lettering, screws, ribs, lips included) to the caliper
+# thickness. Builders stack mouldings on a full-T body, which made 16 systems 0.5-1.4 mm too
+# thick. A caliper reads over those mouldings, so the body is compressed in z about the front
+# face until the overall depth equals the declared D. Console stand-ins and the Lynx lip
+# (its own declared overhang) are left alone.
+_NO_FIT = {'vectrex_console', 'arcade', 'atarilynx', 'lynx'}
+def _fit_depth(name, fn):
+    def made(m):
+        info = fn(m)
+        try:
+            D = float(info.get('size_mm', (0, 0, 0))[2])
+        except Exception:
+            return info
+        if not D or info.get('kind') in ('console', 'marquee'):
+            return info
+        dg = bpy.context.evaluated_depsgraph_get(); zs = []
+        objs = []
+        for o in bpy.context.scene.objects:
+            if o.type not in ('MESH', 'CURVE', 'FONT') or o.get('label'):
+                continue
+            n = (o.name or '').lower()
+            if n.startswith(('finger', 'gold', 'pcb')):
+                continue
+            objs.append(o)
+            ev = o.evaluated_get(dg); me = ev.to_mesh()
+            zs += [(ev.matrix_world @ v.co).z for v in me.vertices]
+            ev.to_mesh_clear()
+        if not zs:
+            return info
+        zmax, zmin = max(zs), min(zs)
+        got = zmax - zmin
+        if got <= D + 0.05:
+            return info
+        k = D / got
+        S = Matrix.Translation((0, 0, zmax)) @ Matrix.Diagonal((1.0, 1.0, k, 1.0)) @ Matrix.Translation((0, 0, -zmax))
+        for o in bpy.context.scene.objects:
+            if o.type in ('MESH', 'CURVE', 'FONT') and o.parent is None:
+                o.matrix_world = S @ o.matrix_world
+        bpy.context.view_layer.update()
+        info['notes'] = info.get('notes', '') + f' Depth fitted to the {D:g} mm caliper thickness (mouldings included; z x{k:.3f}).'
+        return info
+    return made
+for _n in list(CARTS):
+    if _n not in _NO_FIT:
+        CARTS[_n] = _fit_depth(_n, CARTS[_n])
 
 # ---------------------------------------------------------------- scene / render
 def reset():
