@@ -472,6 +472,19 @@ fn frame(
             &tint,
             &crate::model::Plastic::Flat(plastic),
         );
+        // A see-through shell shows the board and its contacts behind the plastic, as its shelf
+        // face does; an opaque one (grey, black, the coloured Pokémon paks) never does.
+        let clear = matches!(
+            plastic.finish,
+            crate::shell::Finish::Translucent | crate::shell::Finish::Glitter
+        );
+        if let (true, Some(bytes)) = (clear, f.board) {
+            let (board, bw, bh) = decode8(bytes)?;
+            if (bw, bh) != (w, h) {
+                return None;
+            }
+            crate::model::show_through(&mut rgba, &tint, &board, plastic);
+        }
     }
     let m = &f.uv;
     for y in 0..h {
@@ -752,6 +765,34 @@ mod tests {
                     .abs()
                     < 1e-4
             );
+        }
+    }
+
+    #[test]
+    fn only_a_see_through_game_boy_pak_shows_the_board_as_it_turns() {
+        use crate::shell::{DUAL_MODE_SHELL, GB_CLEAR_SHELL};
+        for dir in ["model-gb", "model-gbc"] {
+            let turn = turn_by_dir(dir).expect(dir);
+            let shell = shell_png::by_dir(dir).expect(dir);
+            let label = vec![0x80u8; (shell.lw * shell.lh * 4) as usize];
+            assert!(turn.frames.iter().all(|f| f.board.is_some()), "{dir}: frames without NN-board.png");
+            let mut shown = 0;
+            for f in turn.frames {
+                let bare = TurnFrame { board: None, ..*f };
+                let draw = |f: &TurnFrame, s| frame(f, &label, shell.lw, shell.lh, shell.backlit, Some(s)).unwrap().rgba;
+                // black plastic: the board never shows, the frame is as if there were none
+                assert_eq!(draw(f, &DUAL_MODE_SHELL), draw(&bare, &DUAL_MODE_SHELL), "{dir}: board through black");
+                // clear plastic: it shows, and only where the board is
+                let (with, without) = (draw(f, &GB_CLEAR_SHELL), draw(&bare, &GB_CLEAR_SHELL));
+                let (board, _, _) = decode8(f.board.unwrap()).unwrap();
+                for i in (0..with.len()).step_by(4) {
+                    if with[i..i + 3] != without[i..i + 3] {
+                        assert!(board[i + 3] > 0, "{dir}: changed off the board");
+                        shown += 1;
+                    }
+                }
+            }
+            assert!(shown > 2000, "{dir}: the board hardly shows through clear plastic ({shown} px)");
         }
     }
 

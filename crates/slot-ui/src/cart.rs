@@ -174,7 +174,7 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => GbShell::Notched,
             Some(Outline::Rounded) => GbShell::Rounded,
-            _ => match slot_store::gb::class(&cart.rom) {
+            _ => match crate::shell::gb_class(cart) {
                 Class::ColourOnly => GbShell::Rounded,
                 Class::Original | Class::DualMode => GbShell::Notched,
             },
@@ -472,7 +472,7 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     if cart.platform == Platform::Ps1 {
         return crate::disc::disc_face(cart, art, None);
     }
-    if crate::model::of(cart).is_some() {
+    if face_from_model(cart) {
         return model_face(cart, art).unwrap_or(CartFace {
             rgba: vec![0, 0, 0, 0],
             w: 1,
@@ -500,6 +500,15 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     face
 }
 
+/// Whether a cart's face (shelf, seated, label framing) is drawn from its Blender model. The Game
+/// Boy and Game Boy Color paks are not: their faces are Slot's own drawing (`gb_cart.svg`,
+/// `gbc_cart.svg`, their `_detail.svg` mouldings and `lettering_gb*.png`), as upstream Slot draws
+/// them. Their models (`assets/carts/model-gb*`) carry that same drawing on the front and only
+/// give the turn its sides and back.
+fn face_from_model(cart: &Cart) -> bool {
+    !matches!(shape_of(cart), Shape::Gb(_)) && crate::model::of(cart).is_some()
+}
+
 /// The cart drawn from its Blender model (`model.rs`): the model's light and mouldings on the
 /// colours the flat drawing would give it, cut to the same silhouette.
 fn model_face(cart: &Cart, art: Option<Vec<u8>>) -> Option<CartFace> {
@@ -523,7 +532,7 @@ pub fn cart_cutout_face(cart: &Cart) -> (CartFace, (u32, u32, u32, u32)) {
     if let Some(cut) = crate::shell_png::cutout(cart) {
         return cut;
     }
-    if cart.platform != Platform::Ps1 {
+    if cart.platform != Platform::Ps1 && face_from_model(cart) {
         if let Some(model) = crate::model::of(cart) {
             let s = spec(shape_of(cart));
             let paint = shell_face(&s, &shell_for(cart));
@@ -548,6 +557,44 @@ pub fn cart_cutout_face(cart: &Cart) -> (CartFace, (u32, u32, u32, u32)) {
         }
     }
     (face, (lx, ly, lw, lh))
+}
+
+/// Slot's own drawing of a cart's face in `shell`'s plastic, with its label slot left clear:
+/// `moulded` adds the mouldings, lettering and label recess, without them it is the bare plastic.
+/// tools/cart3d lays these on the Game Boy models' front and under their back
+/// (`tests/cart3d_gb_textures.rs`), so the turn shows the same face the shelf does.
+pub fn drawn_face(cart: &Cart, shell: &Shell, moulded: bool) -> CartFace {
+    let s = spec(shape_of(cart));
+    let mut face = shell_face(&s, shell);
+    if moulded {
+        mould_detail(&s, &mut face);
+        recess_label(&s, &mut face, shell);
+        let (lx, ly, lw, lh) = s.label;
+        for y in ly..(ly + lh).min(face.h) {
+            for x in lx..(lx + lw).min(face.w) {
+                face.rgba[((y * face.w + x) * 4 + 3) as usize] = 0;
+            }
+        }
+    }
+    clip_to_silhouette(&s, &mut face);
+    face
+}
+
+/// What lies behind the plastic of `cart`'s shape: the board and its contacts where a see-through
+/// shell shows them (`inside`), clear elsewhere. tools/cart3d lays it under the GB models' faces,
+/// so their turn shows it through a clear shell (and only a clear one) as the shelf face does.
+pub fn board_behind(cart: &Cart) -> CartFace {
+    let s = spec(shape_of(cart));
+    let mut rgba = Vec::with_capacity((s.w * s.h * 4) as usize);
+    for i in 0..s.w * s.h {
+        match inside(&s, i % s.w, i / s.w) {
+            Some(c) => rgba.extend_from_slice(&[c[0], c[1], c[2], 255]),
+            None => rgba.extend_from_slice(&[0, 0, 0, 0]),
+        }
+    }
+    let mut face = CartFace { rgba, w: s.w, h: s.h };
+    clip_to_silhouette(&s, &mut face);
+    face
 }
 
 fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
@@ -660,7 +707,7 @@ const BOARD: [u8; 3] = [0x2c, 0x96, 0x52];
 const TRACE: [u8; 3] = [0x5a, 0xb4, 0x74];
 const GOLD: [u8; 3] = [0xe6, 0xb4, 0x46];
 
-fn through(plastic: [u8; 3], behind: [u8; 3]) -> [u8; 3] {
+pub(crate) fn through(plastic: [u8; 3], behind: [u8; 3]) -> [u8; 3] {
     let filter =
         |a: [u8; 3], b: [u8; 3]| [0, 1, 2].map(|c| (a[c] as u32 * b[c] as u32 / 255) as u8);
     lerp(

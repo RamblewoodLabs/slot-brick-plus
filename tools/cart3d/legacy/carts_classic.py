@@ -79,7 +79,8 @@ def _sticker(M, x0, y0, x1, y1, zb, lines=7, title=True):
     ins = min(w, h) * 0.035; z = zb - 0.115
     me = bpy.data.meshes.new('sticker_print')
     me.from_pydata([(x0 + ins, y0 + ins, z), (x1 - ins, y0 + ins, z), (x1 - ins, y1 - ins, z), (x0 + ins, y1 - ins, z)], [], [(0, 3, 2, 1)])
-    uv = me.uv_layers.new(name='UVMap')
+    while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])   # the curve's own UVs would win
+    uv = me.uv_layers.new(name='UVMap'); me.uv_layers.active = uv; uv.active_render = True
     # seen from behind, +x is the viewer's left
     for li, (u, v) in enumerate(((1, 0), (1, 1), (0, 1), (0, 0))):
         uv.data[li].uv = (u, v)
@@ -142,80 +143,87 @@ def _stepped_back(M, outb, T, zs, band, step, bevel=0.5):
     prism('backtop', _clip_above(outb, band), -T, -T + step, M.tint, bevel=min(0.3, step * 0.4))
 
 # ------------------------------------------------------------------ Game Boy (DMG / dual / GBC)
+# The pak's front is Slot's own drawing of it, exactly as Slot draws it on the shelf (upstream Slot's
+# gb_cart.svg / gbc_cart.svg, their _detail.svg mouldings and lettering_gb*.png, rendered by
+# crates/slot-ui `drawn_face` into textures/<gb|gbc>_front_tint.png by tests/cart3d_gb_textures.rs).
+# The back is drawn in the same style (gb_back.py -> textures/<gb|gbc>_back_tint.png). The model is
+# that drawing on a shell of the real size (57 x 65.5 mm, 7.8 mm DMG / 9 mm GBC-only), so a turning
+# cart shows the very face the shelf shows, with sides and a back. Slot tints the plastic per game.
+def _gb_tex(name):
+    return os.path.join(_TEX, name)
+
+def _drawn(name, outline, holes, z, png, frame, mirror, mat_name):
+    """A flat sheet in the shell's outline (holes cut out), facing +z (or -z when mirror), carrying `png`
+    mapped onto the face's frame box (the drawing's 240 x 259 viewBox)."""
+    cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '2D'; cu.fill_mode = 'BOTH'
+    for loop in [outline, *holes]:
+        sp = cu.splines.new('POLY'); sp.points.add(len(loop) - 1)
+        for i, p in enumerate(loop): sp.points[i].co = (p[0], p[1], 0, 1)
+        sp.use_cyclic_u = True
+    tmp = bpy.data.objects.new(name + '_c', cu); bpy.context.scene.collection.objects.link(tmp)
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp); bpy.data.curves.remove(cu)
+    if mirror:
+        for poly in me.polygons: poly.flip()
+    (fx0, fy0, fx1, fy1) = frame
+    while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])   # the curve's own UVs would win
+    uv = me.uv_layers.new(name='UVMap'); me.uv_layers.active = uv; uv.active_render = True
+    for li, l in enumerate(me.loops):
+        co = me.vertices[l.vertex_index].co
+        u = (co.x - fx0) / (fx1 - fx0); v = (co.y - fy0) / (fy1 - fy0)
+        uv.data[li].uv = ((1 - u) if mirror else u, v)
+    m = principled(mat_name, (1, 1, 1), rough=0.42, bump=0.0)
+    nt = m.node_tree; b = [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]
+    tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(png, check_existing=True)
+    tex.interpolation = 'Cubic'; tex.extension = 'EXTEND'
+    nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
+    me.materials.append(m)
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
+    ob.location.z = z
+    return ob
+
 def _gb(m, rounded):
     M = _Mats(m)
     VW, VH = 240.0, 259.0
-    kx, ky = 57.0 / 227.0, 65.5 / 259.0                # 57 x 65.5 mm; GBC is 9 mm thick, DMG 7.8
+    kx, ky = 57.0 / 227.0, 65.5 / 259.0                # 57 x 65.5 mm; GBC-only is 9 mm thick, DMG 7.8
     f = _map(VW, VH, kx, ky)
-    T = 9.0 if rounded else 7.8; zs = -T * 0.55        # the seam: front half is the deeper one
-    if rounded:
-        # gbc_cart.svg: the top corners are 18-unit arcs, the bottom ones 4.3 x 3.4
+    T = 9.0 if rounded else 7.8
+    if rounded:   # gbc_cart.svg
         _ol = [(6.5, 259), (233.5, 259), (233.5, 0), (6.5, 0)]; _rl = [0.95, 0.95, 18 * ky, 18 * ky]
-        outline = _pts(f, _ol)
-        out = fillet(outline, _rl)
-    else:
+    else:         # gb_cart.svg
         _ol = [(6.5, 2.4), (6.5, 255.6), (10.8, 259), (229.2, 259), (233.5, 255.6), (233.5, 16.5),
                (228.7, 11.5), (213.9, 11.5), (213.1, 10.7), (213.1, 4), (208.9, 0), (9.8, 0)]
         _rl = [0.8, 1.0, 0, 0, 1.0, 1.2, 0.3, 0.2, 0.3, 1.0, 0, 0.8]
-        outline = _pts(f, _ol)
-        out = fillet(outline, _rl)
-    # front-bottom window over the gold fingers, as on a real DMG/GBC
-    # (Evan-Amos Nintendo-Game-Boy-Cartridge.jpg). Starts 0.3 mm above y=0 so the
-    # bevel cannot grow a lip below the cart (the earlier GB lip bug).
-    hn_front = 2.4
-    finger_win = _box(f, 20.0, VH - (hn_front / ky), 220.0, VH - (0.3 / ky), 0.3)
-    # front half, then the face plate carrying the label well, logo oval and arrow as holes
-    prism('front', out, zs, -0.5, M.tint, bevel=0.55, holes=[_rev(finger_win)])
-    lab = (36.489, 76.936, 203.751, 223.234)            # 42 x 37 mm, centred on the old well
-    well = _box(f, lab[0] - 2.2, lab[1] - 2.2, lab[2] + 2.2, lab[3] + 2.2, 0.9)
-    oval = _box(f, 33.2, 16, 206.8, 64, 24 * ky * 0.999) if not rounded else None
-    arrow = _pts(f, [(101.5, 230.3), (138.5, 230.3), (120, 251.8)])
-    holes = [_rev(well), _rev(arrow), _rev(finger_win)]
-    prism('face', out, -0.55, 0.0, M.tint, bevel=0.35, holes=holes)
-    flat('label', _box(f, *lab, 0.7), -0.42, m.paper)
-    if oval:
-        # Evan-Amos DMG cart: a raised oval rim (~0.4 mm) round raised 'Nintendo GAME BOY(TM)' lettering
-        inner = _box(f, 35.6, 18.4, 204.4, 61.6, 21.6 * ky * 0.999)
-        prism('oval', oval, 0.0, 0.40, M.tint, bevel=0.15, holes=[_rev(inner)])
-        etext('Nintendo', 4.2, f(78, 40)[0], f(78, 40)[1], 0.0, 0.40, M.tint, font=FONT)
-        etext('GAME BOY', 4.0, f(152, 40)[0], f(152, 40)[1], 0.0, 0.40, M.tint)
-        etext('TM', 1.2, f(196, 30)[0], f(196, 30)[1], 0.0, 0.25, M.tint)
-    else:
-        etext('GAME BOY COLOR', 3.3, f(120, 38)[0], f(120, 38)[1], -0.05, 0.45, M.tint)
-        # the raised arch that follows the rounded top
-        prism('arch', _box(f, 24.5, 8.6, 215.5, 14.2, 0.6), 0.0, 0.6, M.tint, bevel=0.32)
-    # grip ridges either side of the top
-    rows = (20.7, 28.48, 36.25, 44.03, 51.8)
-    for i, y in enumerate(rows):
-        if rounded:
-            xl = 13.5
-        else:
-            xl = (35.86, 30.94, 29.19, 30.94, 35.86)[i]
-        prism('ridge', _box(f, 6.5, y, xl, y + 5.95, 0.4), 0.0, 0.5, M.tint, bevel=0.18)
-        prism('ridge', _box(f, VW - xl, y, 233.5, y + 5.95, 0.4), 0.0, 0.5, M.tint, bevel=0.18)
-    if not rounded:
-        for x in (12.82, 224.93):
-            prism('cut', _box(f, x, 111.3, x + 2.25, 257.8, 0.25), -0.56, -0.53, M.hole, bevel=0.0)
-    # back half: open at the bottom over the fingers, so the board shows from behind and below
-    bx0, bx1 = f(18, 0)[0], f(222, 0)[0]                # the board spans most of the width (about 86%)
-    hn = 6.0; band = 9.0
-    if rounded: outb, rb = _notch_bottom(_ol, _rl, 0, 18, 222, hn / ky, 0.6)
-    else:       outb, rb = _notch_bottom(_ol, _rl, 2, 18, 222, hn / ky, 0.6)
-    _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.9, bevel=0.55)
-    _connector(M, bx0 + 1.2, bx1 - 1.2, hn, zs + 0.0, 32, ybot=0.0)
-    # back mouldings: the screw above the step, Nintendo and MADE IN JAPAN, a small sticker
-    _screw(M, 0.0, 14.4, -T, r=1.7, boss=True)
-    _back_text('Nintendo', 4.2, 0.0, 56.0, -T, M.tint)
-    _back_text('MADE IN JAPAN', 2.0, 0.0, 19.0, -T, M.tint, depth=0.25)
-    _sticker(M, -17.0, 26.0, 17.0, 46.0, -T, lines=6)
-    for i in range(4):                                  # grip lines at the top of the back
-        prism('bridge', rr(-24.0, 59.0 + i * 1.3, 24.0, 59.6 + i * 1.3, 0.2), -T - 0.3, -T + 0.2, M.tint, bevel=0.12)
+    out = fillet(_pts(f, _ol), _rl)
     (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(57.0, 65.5, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
-                frame_box=(fx0, fy0, fx1, fy1), tint=True,
-                notes=('GBC-only Game Pak (rounded top, 9 mm translucent shell)' if rounded else 'Game Boy Game Pak, notched corner, 7.8 mm') +
-                      ' 57 x 65.5 mm, from Slot\'s own outline; 3.8 mm GameBit screw at the bottom of the back, '
-                      'MADE IN JAPAN, back sticker, 32 fingers on the board seen through the open bottom of the back.')
+    frame = (fx0, fy0, fx1, fy1)
+    # the shell: its sides in the plastic, a hair inside the drawn faces
+    prism("shell", out, -T, 0.0, M.tint, bevel=0.12)
+    # Slot's label slot (cart.rs gb_label_panel: 147..854 x 291..868 of the face, in px of 312 x 337)
+    W, H = 312, 337
+    lx0, ly0, lx1, ly1 = 46, 98, 266, 293
+    lab_mm = (fx0 + lx0 / W * (fx1 - fx0), fy1 - ly1 / H * (fy1 - fy0), fx0 + lx1 / W * (fx1 - fx0), fy1 - ly0 / H * (fy1 - fy0))
+    slot = rr(*lab_mm, 0.0001)
+    shape = 'gbc' if rounded else 'gb'
+    # drawn faces sit a hair proud of the shell so its bevel never shows through them; inset 0.1 mm so their
+    # edge stays on the shell's flat face, and the drawing's own antialiased rim gives the silhouette
+    inner = fillet(_pts(f, _ol), _rl)
+    fr = _drawn('front', inner, [_rev(slot)], 0.03, _gb_tex(shape + '_front_tint.png'), frame, False, 'tint plastic face')
+    bk = _drawn('back', inner, [], -T - 0.03, _gb_tex(shape + '_back_tint.png'), frame, True, 'tint plastic back')
+    # what a see-through shell shows behind each face (the board and contacts, as Slot draws them):
+    # turn.py renders it as its own pass, which Slot lays on only for clear plastics
+    fr['board'] = _gb_tex(shape + '_board.png'); bk['board'] = _gb_tex(shape + '_board_back.png')
+    # the paper itself is the real 42 x 37.3 mm label, centred in Slot's slot (42.5 x 37.9 mm): the hair of
+    # recess floor round it is the shell (as on a real pak, whose recess is a touch bigger than its label)
+    cx, cy = (lab_mm[0] + lab_mm[2]) / 2, (lab_mm[1] + lab_mm[3]) / 2
+    LW, LH = 42.0, 37.3
+    flat('label', rr(cx - LW / 2, cy - LH / 2, cx + LW / 2, cy + LH / 2, 0.0001), 0.015, m.paper)
+    return dict(view_tilt=0, size_mm=(57.0, 65.5, T), label_mm=(LW, LH),
+                frame_box=frame, tint=True,
+                notes=('GBC-only Game Pak (rounded top, 9 mm)' if rounded else 'Game Boy Game Pak, notched corner, 7.8 mm') +
+                      ', 57 x 65.5 mm: Slot\'s own drawing of the front (as upstream Slot draws it) on a shell of the '
+                      'real size, with a back drawn in the same style (textures/' + shape + '_back_tint.png).')
 
 def gb_classic(m): return _gb(m, False)
 def gbc_classic(m): return _gb(m, True)

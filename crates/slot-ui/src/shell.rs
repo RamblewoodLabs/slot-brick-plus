@@ -161,7 +161,7 @@ pub fn shell_for(cart: &Cart) -> Shell {
         Platform::Gba | Platform::Gb | Platform::Gbc => match cart.shell {
             Some(choice) => shell(choice.colour, finish_of(choice.finish)),
             None if cart.platform == Platform::Gba => gba_shell_for(&cart.code),
-            None => gb_shell_for(&cart.rom),
+            None => gb_cart_shell(cart),
         },
         // A PNG shell brings its own plastic. This colour is only a fallback.
         _ => shell([0x88, 0x88, 0x88], Finish::Solid),
@@ -281,6 +281,115 @@ pub fn japan_only(stem: &str) -> bool {
 
 pub fn gba_shell_for(code: &str) -> Shell {
     lookup(code, EXACT, FAMILY)
+}
+
+/// The plastics of the North American Game Boy carts, by name, as `assets/gb_cases.tsv` calls them.
+/// Only clear, crystal and the Kirby pink are see-through: the board and contacts show through those.
+pub fn gb_case_shell(case: &str) -> Option<Shell> {
+    Some(match case {
+        "grey" => DMG_SHELL,
+        "black" => DUAL_MODE_SHELL,
+        "clear" => GB_CLEAR_SHELL,
+        "red" => shell([0xc0, 0x28, 0x2c], Finish::Solid),
+        "blue" => shell([0x2b, 0x3a, 0x88], Finish::Solid),
+        "yellow" => shell([0xe9, 0xa8, 0x26], Finish::Solid),
+        "gold" => shell([0xb3, 0x8b, 0x3a], Finish::Solid),
+        "silver" => shell([0xa9, 0xaa, 0xa7], Finish::Solid),
+        "crystal" => CRYSTAL,
+        "kirby-pink" => KIRBY,
+        "banana" => shell([0xf0, 0xc4, 0x32], Finish::Solid),
+        "pink" => shell([0xe9, 0x8f, 0xb0], Finish::Solid),
+        _ => return None,
+    })
+}
+
+/// One game's row of `assets/gb_cases.tsv`: the plastic its North American cart was moulded in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GbCase {
+    pub stem: &'static str,
+    pub platform: &'static str,
+    pub case: &'static str,
+    /// "special" (the game had its own plastic), or the default of its kind: "original",
+    /// "dual-mode", "colour-only".
+    pub basis: &'static str,
+    pub confidence: &'static str,
+}
+
+impl GbCase {
+    pub fn class(&self) -> Class {
+        match (self.platform, self.basis, self.case) {
+            (_, "dual-mode", _) => Class::DualMode,
+            (_, "colour-only", _) => Class::ColourOnly,
+            ("GBC", "special", c) if gb_case_shell(c).is_some_and(|s| s.finish != Finish::Solid) => {
+                Class::ColourOnly
+            }
+            ("GBC", _, _) => Class::DualMode,
+            _ => Class::Original,
+        }
+    }
+}
+
+pub fn gb_cases() -> &'static [GbCase] {
+    static CASES: std::sync::OnceLock<Vec<GbCase>> = std::sync::OnceLock::new();
+    CASES.get_or_init(|| {
+        include_str!("../assets/gb_cases.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.starts_with("stem\t"))
+            .filter_map(|l| {
+                let mut f = l.split('\t');
+                Some(GbCase {
+                    stem: f.next()?,
+                    platform: f.next()?,
+                    case: f.next()?,
+                    basis: f.next()?,
+                    confidence: f.next()?,
+                })
+            })
+            .collect()
+    })
+}
+
+/// The row for a ROM named `stem` (as our labels are), if the table has one.
+pub fn gb_case(stem: &str) -> Option<&'static GbCase> {
+    gb_cases().iter().find(|c| c.stem == stem).or_else(|| {
+        gb_cases()
+            .iter()
+            .find(|c| c.stem.eq_ignore_ascii_case(stem))
+    })
+}
+
+/// A Game Boy cart's plastic: a game the table knows had its own plastic wears it; any other
+/// goes by its header (the colours a few header codes had, else grey / black / clear for an
+/// original, dual-mode or colour-only game), and with no header to read, by the table or its
+/// name: No-Intro's "(GB Compatible)" is a dual-mode game, any other Color game colour-only.
+pub fn gb_cart_shell(cart: &Cart) -> Shell {
+    let row = gb_case(&cart.stem);
+    if let Some(s) = row
+        .filter(|r| r.basis == "special")
+        .and_then(|r| gb_case_shell(r.case))
+    {
+        return s;
+    }
+    if slot_store::gb::cgb_flag(&cart.rom).is_some() {
+        return gb_shell_for(&cart.rom);
+    }
+    flag_shell(gb_class(cart))
+}
+
+/// A Game Boy cart's kind: its header's colour flag, or with no header to read, the table's
+/// kind for it, or its name and folder.
+pub fn gb_class(cart: &Cart) -> Class {
+    if slot_store::gb::cgb_flag(&cart.rom).is_some() {
+        return slot_store::gb::class(&cart.rom);
+    }
+    if let Some(r) = gb_case(&cart.stem) {
+        return r.class();
+    }
+    match cart.platform {
+        Platform::Gbc if cart.stem.contains("GB Compatible") => Class::DualMode,
+        Platform::Gbc => Class::ColourOnly,
+        _ => Class::Original,
+    }
 }
 
 fn gb_shell_for(rom: &Path) -> Shell {
