@@ -1,5 +1,5 @@
 use crate::quad::Quad;
-use crate::shaders::{GLINT_FRAG, SPRITE_FRAG, SPRITE_VERT};
+use crate::shaders::{FILTER_FRAG, GLINT_FRAG, SPRITE_FRAG, SPRITE_VERT};
 use crate::surface::{GfxError, OUT_H, OUT_W};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -65,6 +65,9 @@ pub enum Draw {
         alpha: f32,
         tint: [f32; 3],
         light: f32,
+        /// Drawn before the face instead: what lies behind the cart, filtered by `tint` (the
+        /// colour the plastic passes) where the face will let it show through.
+        behind: bool,
     },
 }
 
@@ -81,6 +84,10 @@ pub struct Sprites {
 
 struct Glint {
     prog: gl::types::GLuint,
+    filter: gl::types::GLuint,
+    f_rect: gl::types::GLint,
+    f_tint: gl::types::GLint,
+    f_alpha: gl::types::GLint,
     u_rect: gl::types::GLint,
     u_turn: gl::types::GLint,
     u_texel: gl::types::GLint,
@@ -98,8 +105,20 @@ impl Glint {
             gl::Uniform1i(at("u_tex"), 0);
             gl::Uniform2f(at("u_target"), OUT_W as f32, OUT_H as f32);
         }
+        let filter = crate::shaders::program(SPRITE_VERT, FILTER_FRAG)?;
+        let fat = |name: &str| crate::gl::uniform_location(filter, name);
+        unsafe {
+            gl::UseProgram(filter);
+            gl::Uniform1i(fat("u_tex"), 0);
+            gl::Uniform2f(fat("u_target"), OUT_W as f32, OUT_H as f32);
+            gl::Uniform2f(fat("u_turn"), 1.0, 0.0);
+        }
         Ok(Glint {
             prog,
+            filter,
+            f_rect: fat("u_rect"),
+            f_tint: fat("u_tint"),
+            f_alpha: fat("u_alpha"),
             u_rect: at("u_rect"),
             u_turn: at("u_turn"),
             u_texel: at("u_texel"),
@@ -235,9 +254,25 @@ impl Sprites {
                     alpha,
                     tint,
                     light,
+                    behind,
                 } => {
-                    if let (Some(t), Some((tw, th))) =
-                        (self.textures.get(tex.0), self.sizes.get(tex.0))
+                    if let (true, Some(t)) = (behind, self.textures.get(tex.0)) {
+                        let g = &self.glint;
+                        unsafe {
+                            gl::UseProgram(g.filter);
+                            gl::BindTexture(gl::TEXTURE_2D, *t);
+                            gl::Uniform4f(g.f_rect, x, y, w, h);
+                            gl::Uniform3f(g.f_tint, tint[0], tint[1], tint[2]);
+                            gl::Uniform1f(g.f_alpha, alpha);
+                            gl::BlendFunc(gl::ZERO, gl::SRC_COLOR);
+                        }
+                        quad.draw();
+                        unsafe {
+                            gl::BlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
+                            gl::UseProgram(self.prog);
+                        }
+                    } else if let (false, Some(t), Some((tw, th))) =
+                        (behind, self.textures.get(tex.0), self.sizes.get(tex.0))
                     {
                         let g = &self.glint;
                         unsafe {
@@ -281,6 +316,7 @@ impl Drop for Sprites {
             gl::DeleteTextures(1, &self.white);
             gl::DeleteProgram(self.prog);
             gl::DeleteProgram(self.glint.prog);
+            gl::DeleteProgram(self.glint.filter);
         }
     }
 }

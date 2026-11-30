@@ -71,7 +71,7 @@ fn backing(cart: &Cart) -> Backing {
 
 /// The light a see-through cart's plastic lets through (`Draw::Glint`), or none for an opaque
 /// one: read with its shadow shape, once, not per frame.
-fn glint(cart: &Cart) -> Option<[f32; 3]> {
+fn glint(cart: &Cart) -> Option<crate::cart::Glass> {
     if matches!(backing(cart), Backing::Png | Backing::Disc) {
         return None;
     }
@@ -84,7 +84,7 @@ pub struct Shelf {
     pub scroll: f32,
     faces: Vec<Option<TexId>>,
     /// Each see-through cart's light (`glint`).
-    glints: Vec<Option<[f32; 3]>>,
+    glints: Vec<Option<crate::cart::Glass>>,
     shadow: Option<TexId>,
     gb_shadow: Option<TexId>,
     gbc_shadow: Option<TexId>,
@@ -279,7 +279,7 @@ impl Shelf {
     }
 
     /// The light a see-through cart's plastic lets through, by its name; none if opaque.
-    pub fn find_glint(&self, stem: &str) -> Option<[f32; 3]> {
+    pub fn find_glint(&self, stem: &str) -> Option<crate::cart::Glass> {
         let i = self.carts.iter().position(|c| c.stem == stem)?;
         self.glints.get(i).copied().flatten()
     }
@@ -534,9 +534,21 @@ impl Shelf {
                     });
                 }
             }
-            if let (Some(tex), Some(tint)) = (self.face(i), self.glints.get(i).copied().flatten())
+            if let (Some(tex), Some(glass)) = (self.face(i), self.glints.get(i).copied().flatten())
             {
-                // see-through plastic: the light moves over it as it moves under the light
+                // see-through plastic: what is behind it shows through, in its colour, and the
+                // light moves over it as it moves under the light
+                out.push(Draw::Glint {
+                    x,
+                    y,
+                    w,
+                    h,
+                    tex,
+                    alpha: alpha * dim,
+                    tint: glass.behind,
+                    light: 0.0,
+                    behind: true,
+                });
                 out.push(Draw::Tex {
                     x,
                     y,
@@ -552,8 +564,9 @@ impl Shelf {
                     h,
                     tex,
                     alpha: alpha * dim,
-                    tint,
+                    tint: glass.light,
                     light: light_at(x + w / 2.0),
+                    behind: false,
                 });
             } else {
             out.push(match self.face(i) {

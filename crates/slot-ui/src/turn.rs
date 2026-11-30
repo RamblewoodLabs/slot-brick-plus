@@ -447,6 +447,9 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
             dest_scale: 1,
         });
     }
+    if let Some(plastic) = plastic.as_ref() {
+        see_through_start(cart, plastic, &mut frames);
+    }
     shrink_frames(&mut frames);
     let seated = if turn.flip {
         frames.last().map(|last| crop(last, shell.w, shell.h))
@@ -454,6 +457,49 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
         None
     };
     Some(TurnFaces { frames, seated })
+}
+
+/// The first frames of the turn of a see-through Game Boy or GBA pak.
+const SEE_FRAMES: usize = 8;
+
+/// A see-through pak's turn starts from its shelf face, through which the shelf behind it and
+/// its inside show (`cart::drawn_face`), and over its first frames turns into the rendered model
+/// (denser, as it is seen more and more at a slant). The label is the frames' own throughout.
+fn see_through_start(cart: &Cart, plastic: &crate::shell::Shell, frames: &mut [TurnFace]) {
+    use crate::shell::Finish;
+    if !matches!(plastic.finish, Finish::Translucent | Finish::Glitter)
+        || !matches!(cart.platform, Platform::Gb | Platform::Gbc | Platform::Gba)
+    {
+        return;
+    }
+    let base = crate::cart::drawn_face(cart, plastic, true);
+    for (i, f) in frames.iter_mut().take(SEE_FRAMES).enumerate() {
+        let k = 1.0 - i as f32 / SEE_FRAMES as f32;
+        let (w, h) = (f.face.w, f.face.h);
+        for y in 0..h {
+            let by = y as i32 + f.y;
+            if by < 0 || by >= base.h as i32 {
+                continue;
+            }
+            for x in 0..w {
+                let bx = x as i32 + f.x;
+                if bx < 0 || bx >= base.w as i32 {
+                    continue;
+                }
+                let o = ((y * w + x) * 4) as usize;
+                let b = ((by as u32 * base.w + bx as u32) * 4) as usize;
+                let (fa, ba) = (f.face.rgba[o + 3] as f32, base.rgba[b + 3] as f32);
+                if fa == 0.0 || ba == 0.0 {
+                    continue;
+                }
+                for c in 0..3 {
+                    let (fc, bc) = (f.face.rgba[o + c] as f32, base.rgba[b + c] as f32);
+                    f.face.rgba[o + c] = (fc + (bc - fc) * k).round() as u8;
+                }
+                f.face.rgba[o + 3] = (fa * (1.0 - k * (1.0 - ba / 255.0))).round() as u8;
+            }
+        }
+    }
 }
 
 fn frame(

@@ -104,7 +104,7 @@ pub struct SlotChrome<'a> {
     pub turn: Option<(TexId, [f32; 4])>,
     /// A see-through cart's light (`Draw::Glint`): the colour its plastic lets through, and how
     /// far round it has turned (0 to 1), which swings the light over it as it turns.
-    pub glint: Option<([f32; 3], f32)>,
+    pub glint: Option<(crate::cart::Glass, f32)>,
 }
 
 impl SlotChrome<'_> {
@@ -188,20 +188,35 @@ impl SlotChrome<'_> {
                 }
             }
         };
-        let glint = match (&drawn, self.glint) {
-            (Draw::Tex { x, y, w, h, tex, alpha }, Some((tint, turned))) => Some(Draw::Glint {
-                x: *x,
-                y: *y,
-                w: *w,
-                h: *h,
-                tex: *tex,
-                alpha: *alpha,
-                tint,
-                light: crate::shelf::light_at(x + w / 2.0)
-                    + 0.9 * (turned * std::f32::consts::TAU).sin(),
-            }),
-            _ => None,
+        let (behind, glint) = match (&drawn, self.glint) {
+            (Draw::Tex { x, y, w, h, tex, alpha }, Some((glass, turned))) => (
+                Some(Draw::Glint {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                    tex: *tex,
+                    alpha: *alpha,
+                    tint: glass.behind,
+                    light: 0.0,
+                    behind: true,
+                }),
+                Some(Draw::Glint {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                    tex: *tex,
+                    alpha: *alpha,
+                    tint: glass.light,
+                    light: crate::shelf::light_at(x + w / 2.0)
+                        + 0.9 * (turned * std::f32::consts::TAU).sin(),
+                    behind: false,
+                }),
+            ),
+            _ => (None, None),
         };
+        out.extend(behind);
         out.push(drawn);
         out.extend(glint);
 

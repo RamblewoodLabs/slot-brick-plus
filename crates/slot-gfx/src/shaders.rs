@@ -167,11 +167,14 @@ uniform vec3 u_tint;
 uniform float u_light;
 uniform float u_alpha;
 varying vec2 v_uv;
+// a see-through face's alpha is the plastic's, never under 0.35 inside its outline: anything
+// over that is the cart, so the light finds its outline, not the board inside it
 float cover(vec2 d) {
-    return texture2D(u_tex, v_uv + d * u_texel).a;
+    return clamp(texture2D(u_tex, v_uv + d * u_texel).a / 0.35, 0.0, 1.0);
 }
 void main() {
-    float here = texture2D(u_tex, v_uv).a;
+    float raw = texture2D(u_tex, v_uv).a;
+    float here = clamp(raw / 0.35, 0.0, 1.0);
     if (here < 0.02) {
         discard;
     }
@@ -194,10 +197,28 @@ void main() {
     float top = 1.0 - smoothstep(0.0, 0.17, v_uv.y);
     float s = v_uv.x * 0.55 + v_uv.y - (0.62 + 0.4 * u_light);
     float gloss = exp(-s * s / 0.005) * 0.42 + exp(-(s - 0.17) * (s - 0.17) / 0.0007) * 0.26;
-    float glow = edge * 0.5 + top * 0.3 * (0.6 + 0.4 * facing + 0.4 * (1.0 - abs(u_light)));
+    // where the face lets what is behind it through, the plastic still glows with the light it
+    // scatters (more than a see-through colour can carry on its own)
+    float body = (1.0 - raw) * here * 0.42;
+    float glow = edge * 0.5 + body + top * 0.15 * (0.6 + 0.4 * facing + 0.4 * (1.0 - abs(u_light)));
     vec3 c = mix(u_tint, vec3(1.0), clamp(gloss * 2.0 + rim * 0.6, 0.0, 1.0));
     float k = clamp(glow + gloss + rim * 0.22, 0.0, 0.8);
     FRAG_COLOR = vec4(c, k * here * u_alpha);
+}
+"#;
+
+/// What lies behind a see-through cart, seen through it: drawn before its face `u_tex`, at the
+/// same place, multiplying what is already there by `u_tint` (the colour the plastic passes)
+/// inside the face's outline. The face, drawn over it, lets that through where it is see-through.
+pub const FILTER_FRAG: &str = r#"
+precision mediump float;
+uniform sampler2D u_tex;
+uniform vec3 u_tint;
+uniform float u_alpha;
+varying vec2 v_uv;
+void main() {
+    float inside = clamp(texture2D(u_tex, v_uv).a / 0.35, 0.0, 1.0) * u_alpha;
+    FRAG_COLOR = vec4(mix(vec3(1.0), u_tint, inside), 1.0);
 }
 "#;
 
