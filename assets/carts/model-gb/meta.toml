@@ -10,4 +10,4 @@ rotation = 0.0
 aspect = 1.1282
 # tint.png: the plastic, recoloured per game (grey 128 = the light on a flat face).
 tint = true
-# tint_ref = 149.00 (the grey plastic's light on a flat face in the render; reused for the turn)
+# tint_ref = 133.20 (the grey plastic's light on a flat face in the render; reused for the turn)
