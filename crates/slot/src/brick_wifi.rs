@@ -722,12 +722,12 @@ impl WifiMenu{
             return;
         }
         if let Some(r)=self.ra.as_mut(){r.cache=None;}
-        if let Some((cached,missed,failed))=crate::offline_ra::take_cache_result(){
+        if let Some((cached,missed,failed,already))=crate::offline_ra::take_cache_result(){
             if let Some(r)=&mut self.ra{
                 r.games=crate::offline_ra::games(&card_root());
                 if let Some(p)=r.pick.as_mut(){p.refresh_cached(&card_root());}
             }
-            self.status=format!("Cached {cached} sets, {missed} had none, {failed} failed");
+            self.status=crate::offline_ra::cache_done_status(cached,missed,failed,already);
             self.dirty=true;
         }
     }
@@ -1402,10 +1402,13 @@ impl Painter{
         m.poll();
         assert_eq!(m.status,"Caching 7/10: Yoshi");
         // When it finishes, the stale "Caching N" line is gone and the counts are shown.
-        crate::offline_ra::test_set_cache_state(Some("Caching 7/10: Yoshi"),false,Some((6,1,0)));
+        crate::offline_ra::test_set_cache_state(Some("Caching 7/10: Yoshi"),false,Some((6,1,0,0)));
         assert!(crate::offline_ra::cache_status().is_none());
         m.poll();
         assert_eq!(m.status,"Cached 6 sets, 1 had none, 0 failed");
+        crate::offline_ra::test_set_cache_state(None,false,Some((0,0,0,11)));
+        m.poll();
+        assert_eq!(m.status,"11 sets were already on the card");
         crate::offline_ra::test_set_cache_state(None,false,None);
     }
 
