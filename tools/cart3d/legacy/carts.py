@@ -141,6 +141,9 @@ class M:  # palette built per scene
         self.intv = principled('intv brown-black', (0.02, 0.016, 0.014), rough=0.58, bump=0.12)
         self.white = principled('hucard white', (0.80, 0.80, 0.78), rough=0.32, bump=0.03)
         self.gold = principled('gold contacts', (1.0, 0.72, 0.32), rough=0.22, metal=1.0)
+        # HuCard pins lie flat, face-on to the camera: polished metal there mirrors the dark
+        # backdrop, so they get a brushed finish that catches the key light and reads as gold.
+        self.hucard_gold = principled('hucard gold', (1.0, 0.62, 0.2), rough=0.42, metal=0.9)
         self.alu = principled('brushed aluminium', (0.62, 0.62, 0.64), rough=0.28, metal=1.0, bump=0.05, bump_scale=0.3)
         self.paper = principled('label paper', (0.86, 0.86, 0.86), rough=0.4, coat=0.35)
         self.plexi = principled('marquee plexi', (0.9, 0.9, 0.9), rough=0.08, coat=1.0)
@@ -280,7 +283,7 @@ def tg16(m):
           0.0, 0.05, m.black_gloss, bevel=0.02)
     for i in range(38):
         x = -23.5 + i * 47 / 37
-        prism('pin', rr(x - 0.42, H - 3.6, x + 0.42, H - 0.6, 0.15), 0.05, 0.09, m.gold, bevel=0.02)
+        prism('pin', rr(x - 0.42, H - 3.6, x + 0.42, H - 0.6, 0.15), 0.05, 0.09, m.hucard_gold, bevel=0.02)
     flat('label', rr(-23.6, 3.2, 23.6, H - 19.0, 1.5), 0.02, m.paper)
     return dict(view_tilt=0, size_mm=(W, H, T), label_mm=(47.2, 61.8),
                 notes='HuCard/TurboChip 53x84x2 mm (ConsoleMods, ApolloBoy). White TurboChip face with the black contact end; '

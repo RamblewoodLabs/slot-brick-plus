@@ -346,10 +346,17 @@ fn the_presets_are_the_tables_plastics_each_once() {
     assert_eq!(find("Pokémon Emerald"), gba_shell_for("BPEE"));
 }
 
+/// Board green that shows: the 3D carts' open bottom edge is the board's edge in deep shadow
+/// (about (16, 35, 22)) on every pak, solid or clear, so it does not count.
 fn greenish(face: &slot_ui::CartFace) -> usize {
     face.rgba
         .chunks_exact(4)
-        .filter(|p| p[3] > 0 && p[1] as i32 > p[0] as i32 + 10 && p[1] as i32 > p[2] as i32 + 10)
+        .filter(|p| {
+            p[3] > 0
+                && p[1] > 40
+                && p[1] as i32 > p[0] as i32 + 10
+                && p[1] as i32 > p[2] as i32 + 10
+        })
         .count()
 }
 

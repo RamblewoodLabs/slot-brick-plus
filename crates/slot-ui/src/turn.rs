@@ -883,7 +883,8 @@ mod tests {
                 turn.frames.len() - 1
             );
             if turn.hold > 0.0 {
-                let rest = 1.0 - turn.hold / turn.seconds();
+                // frame_at works on the authored clock, so the hold's share is of that clock.
+                let rest = 1.0 - turn.hold / turn.authored_seconds();
                 assert_eq!(
                     turn.frame_at(rest + 0.01),
                     turn.frames.len() - 1,
