@@ -106,7 +106,10 @@ def pack(sys_,quant):
             # the board behind a see-through shell (colour + cover), where the plastic is in front of it
             bd=rgba8(f'{src}/{i:02}-board.png')[y0:y1,x0:x1].copy()
             bd[...,3]=np.minimum(bd[...,3],s[...,3]);bd[bd[...,3]==0]=0
-            Image.fromarray(bd,'RGBA').save(f'{dst}/{i:02}-board.png',optimize=True)
+            bim=Image.fromarray(bd,'RGBA')
+            # only the board's few colours: a palette keeps it small
+            if quant:bim=bim.quantize(colors=64,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
+            bim.save(f'{dst}/{i:02}-board.png',optimize=True)
             total+=os.path.getsize(f'{dst}/{i:02}-board.png')
         lines.append('uv = '+', '.join(f'{h:.9g}' for h in H))
         lines.append(f'frame = {x0-ox}, {y0-oy}, {x1-x0}, {y1-y0}')
