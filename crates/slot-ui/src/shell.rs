@@ -177,9 +177,10 @@ pub fn nes_plain_shell(stem: &str) -> Shell {
     }
 }
 
-/// A Famicom plastic for a ROM named as a Japanese release, NES grey for the rest.
+/// A Famicom plastic for a ROM named as a Japan-only release, NES grey for the rest: a
+/// "(Japan, USA)" game came on the North American cart too, and that is the one it wears.
 pub fn nes_shell_for(stem: &str) -> Shell {
-    if !japanese(stem) {
+    if !japan_only(stem) {
         return NES_SHELL;
     }
     famicom_shell(stem)
@@ -244,6 +245,38 @@ pub fn japanese(stem: &str) -> bool {
         .skip(1)
         .filter_map(|t| t.split([')', ']']).next())
         .any(|tag| tag == "J" || tag.split(',').any(|r| r.trim() == "Japan"))
+}
+
+/// A ROM named as a release in some region besides Japan: No-Intro "(USA)", "(Japan, USA)",
+/// "(World)", "(Europe)", GoodTools "(U)", "(JU)", "(E)".
+pub fn released_outside_japan(stem: &str) -> bool {
+    const ELSEWHERE: &[&str] = &[
+        "USA",
+        "World",
+        "Europe",
+        "Canada",
+        "Brazil",
+        "Korea",
+        "Australia",
+        "Germany",
+        "France",
+        "Spain",
+        "Italy",
+        "UK",
+        "Asia",
+    ];
+    stem.split(['(', '['])
+        .skip(1)
+        .filter_map(|t| t.split([')', ']']).next())
+        .any(|tag| {
+            matches!(tag, "U" | "JU" | "UJ" | "E" | "W" | "UE" | "JUE")
+                || tag.split(',').any(|r| ELSEWHERE.contains(&r.trim()))
+        })
+}
+
+/// A ROM named as a Japanese release and nowhere else: "(Japan)", "(J)", not "(Japan, USA)".
+pub fn japan_only(stem: &str) -> bool {
+    japanese(stem) && !released_outside_japan(stem)
 }
 
 pub fn gba_shell_for(code: &str) -> Shell {

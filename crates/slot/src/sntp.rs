@@ -34,6 +34,9 @@ pub fn now(servers: &[String]) -> Result<i64, String> {
 }
 
 fn ask(server: &str) -> Result<i64, String> {
+    if crate::offline::OFFLINE {
+        return Err(crate::offline::REASON.into());
+    }
     let addr = server
         .to_socket_addrs()
         .map_err(|_| "cannot look it up".to_string())?

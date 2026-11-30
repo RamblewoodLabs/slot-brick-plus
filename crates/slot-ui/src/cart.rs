@@ -2,7 +2,7 @@ use slot_store::gb::Class;
 use slot_store::{Cart, Outline, Platform};
 
 use crate::art;
-use crate::shell::{japanese, shell_for, snes_pal, Finish, Shell};
+use crate::shell::{japan_only, released_outside_japan, shell_for, Finish, Shell};
 use crate::silhouette::{
     cart_depth, cart_mask, detail_mask, gb_cart_depth, gb_cart_mask, gb_detail_mask,
     nes_cart_depth, nes_cart_mask, nes_detail_mask, snes_cart_depth, snes_cart_mask,
@@ -183,20 +183,11 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
     }
 }
 
-/// A SNES cart's shape: as chosen in the cart menu (notched is the US cart, rounded the
-/// PAL / Super Famicom one), else where the ROM's header says it was sold, else the region in
-/// its name. Reads the ROM.
+/// A SNES cart's shape: always the North American cart. The PAL / Super Famicom shell is
+/// still in the assets, but no game is drawn on it (North American carts only), whatever its
+/// header, its name or an older Slot's saved shape says.
 pub fn snes_shell_of(cart: &Cart) -> Option<SnesShell> {
-    (cart.platform == Platform::Snes).then(|| match cart.shell.map(|c| c.outline) {
-        Some(Outline::Notched) => SnesShell::Us,
-        Some(Outline::Rounded) => SnesShell::Pal,
-        _ => match slot_store::region::snes_pal_or_japan(&cart.rom)
-            .unwrap_or_else(|| snes_pal(&cart.stem))
-        {
-            true => SnesShell::Pal,
-            false => SnesShell::Us,
-        },
-    })
+    (cart.platform == Platform::Snes).then_some(SnesShell::Us)
 }
 
 /// The cart's label picture at w x h: filling the label, but on the Famicom cart a tall (NES)
@@ -208,7 +199,8 @@ pub fn fitted_label(cart: &Cart, w: u32, h: u32) -> Option<Vec<u8>> {
     } else if cart.platform == Platform::Vectrex {
         art::vectrex_cover(path, w, h)
     } else {
-        art::cover(path, w, h)
+        let (src, sw, sh) = art::decode(path)?;
+        art::label_cover_rgba(&src, sw, sh, w, h)
     }
 }
 
@@ -227,7 +219,7 @@ pub fn fitted_label_rgba(
     } else if cart.platform == Platform::Vectrex {
         art::vectrex_cover_rgba(src, sw, sh, w, h)
     } else {
-        art::cover_rgba(src, sw, sh, w, h)
+        art::label_cover_rgba(src, sw, sh, w, h)
     }
 }
 
@@ -243,13 +235,19 @@ pub fn shown_label(cart: &Cart) -> Option<&std::path::Path> {
 }
 
 /// A NES game on the Famicom cart: as chosen in the cart menu (notched is the NES cart,
-/// rounded the Famicom), else a ROM named as a Japanese release or on a Famicom-only board.
+/// rounded the Famicom), else a ROM named as a Japan-only release or on a Famicom-only board.
 pub fn nes_famicom_of(cart: &Cart) -> bool {
     cart.platform == Platform::Nes
         && match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => false,
             Some(Outline::Rounded) => true,
-            _ => japanese(&cart.stem) || slot_store::region::nes_famicom_board(&cart.rom),
+            // A game that came out in North America wears its NES cart, even on a board
+            // only Famicom carts used (a "(Japan, USA)" dump keeps its Japanese board).
+            _ => {
+                japan_only(&cart.stem)
+                    || (!released_outside_japan(&cart.stem)
+                        && slot_store::region::nes_famicom_board(&cart.rom))
+            }
         }
 }
 

@@ -161,7 +161,7 @@ fn fit_in_order(
                 Kind::Texture => texture_label(&p, &src.img, window)
                     .map(|(l, n)| (fill(&l, ow, oh, Cut::Middle, p.label_cut), n)),
                 Kind::Photo => photo_label(&p, &src.img, window)
-                    .map(|(l, n)| (fill(&l, ow, oh, Cut::Middle, p.label_cut), n)),
+                    .map(|(l, n)| (fill_with(&l, ow, oh, Cut::Middle, p.label_cut, p.photo_stretch), n)),
                 Kind::Box => box_label(&src.img).map(|l| {
                     let (l, note) = if dir == "VECTREX" {
                         match crate::vectrex::vectrex_overlay(&l) {
@@ -446,9 +446,14 @@ enum Cut {
 
 /// The picture shaped to `w` by `h`: stretched invisibly, cut a little, or kept whole.
 fn fill(src: &Image, w: u32, h: u32, cut: Cut, cut_up_to: f32) -> (Image, &'static str) {
+    fill_with(src, w, h, cut, cut_up_to, STRETCH)
+}
+
+/// `fill`, allowing a stretch up to `stretch` (ln of the shapes' ratio) before anything is cut.
+fn fill_with(src: &Image, w: u32, h: u32, cut: Cut, cut_up_to: f32, stretch: f32) -> (Image, &'static str) {
     let (a, want) = (src.aspect(), w as f32 / h as f32);
     let m = miss(a, want);
-    if m <= STRETCH {
+    if m <= stretch {
         return (resize(src, w, h), "fitted");
     }
     // A tall box cover on a wide window: its top (the title and the art under it) is the

@@ -128,7 +128,9 @@ fn a_label_that_decodes_is_what_the_face_shows() {
 }
 
 #[test]
-fn a_label_of_the_wrong_aspect_is_cropped_not_squashed() {
+fn a_label_of_the_wrong_aspect_is_shown_whole_not_squashed() {
+    // Labels are never cut: a picture far off the window's shape is shown whole at its own
+    // aspect, the rest of the window filled with the colour round its edge.
     let d = tmp_root();
     write_rom(&d, "Tall.gba", "TALL");
     write_label(&d, "Tall.png", 160, 480, |_, y| match y / 160 {
@@ -137,12 +139,25 @@ fn a_label_of_the_wrong_aspect_is_cropped_not_squashed() {
         _ => [0x00, 0x00, 0xff],
     });
     let face = cart_face(&scan(d.path()).unwrap()[0]);
-    for y in LIP..LABEL_H - LIP {
-        for x in LIP..LABEL_W - LIP {
-            let got = label_pixel(&face, x, y);
-            assert!(lit_like(got, [0xff, 0xff, 0xff]), "at {x},{y}: {got:?}");
-        }
+    let mid = LABEL_W / 2;
+    let third = LABEL_H / 3;
+    for (y, want) in [
+        (third / 2, [0xff, 0x00, 0x00]),
+        (LABEL_H / 2, [0xff, 0xff, 0xff]),
+        (LABEL_H - third / 2, [0x00, 0x00, 0xff]),
+    ] {
+        let got = label_pixel(&face, mid, y);
+        assert!(lit_like(got, want), "at {mid},{y}: {got:?}, want {want:?}");
     }
+    // The white band keeps the picture's 1:3 shape: about LABEL_H / 3 wide, not the window's width.
+    let white = (0..LABEL_W)
+        .filter(|&x| lit_like(label_pixel(&face, x, LABEL_H / 2), [0xff, 0xff, 0xff]))
+        .count() as u32;
+    assert!(
+        white.abs_diff(LABEL_H / 3) <= 6,
+        "the whole picture should be {} px wide, the white band is {white}",
+        LABEL_H / 3
+    );
 }
 
 #[test]
@@ -849,7 +864,7 @@ fn a_clear_cart_lights_its_label_recess_no_brighter_than_its_plastic() {
 }
 
 #[test]
-fn a_pal_snes_cart_is_narrower_and_the_menu_can_swap_the_shape() {
+fn every_snes_cart_is_the_north_american_one_whatever_its_region_or_saved_shape() {
     use slot_store::{Outline, ShellChoice, ShellFinish};
     use slot_ui::{snes_shell_of, SnesShell};
     let snes = |stem: &str, outline: Option<Outline>| slot_store::Cart {
@@ -866,18 +881,13 @@ fn a_pal_snes_cart_is_narrower_and_the_menu_can_swap_the_shape() {
         let f = cart_face(c);
         f.rgba[(((f.h / 2) * f.w + 4) * 4 + 3) as usize]
     };
-    let us = snes("Mario (USA)", None);
-    let pal = snes("Mario (Europe)", None);
-    assert_eq!(snes_shell_of(&us), Some(SnesShell::Us));
-    assert_eq!(snes_shell_of(&pal), Some(SnesShell::Pal));
-    assert!(side(&us) > 250, "the US cart's wing is missing");
-    assert_eq!(side(&pal), 0, "the PAL cart fills the US cart's width");
-
-    let forced = snes("Mario (USA)", Some(Outline::Rounded));
-    assert_eq!(snes_shell_of(&forced), Some(SnesShell::Pal));
-    let forced = snes("Mario (Europe)", Some(Outline::Notched));
-    assert_eq!(snes_shell_of(&forced), Some(SnesShell::Us));
-    assert_eq!(snes_shell_of(&snes("Mario (Europe)", Some(Outline::Auto))), Some(SnesShell::Pal));
+    for stem in ["Mario (USA)", "Mario (Europe)", "Mario (Japan)"] {
+        for outline in [None, Some(Outline::Auto), Some(Outline::Notched), Some(Outline::Rounded)] {
+            let c = snes(stem, outline);
+            assert_eq!(snes_shell_of(&c), Some(SnesShell::Us), "{stem} {outline:?}");
+        }
+    }
+    assert!(side(&snes("Mario (Europe)", Some(Outline::Rounded))) > 250, "the US cart's wing is missing");
 }
 
 #[test]
@@ -895,9 +905,10 @@ fn a_ripped_rom_with_no_region_in_its_name_goes_by_its_header() {
         platform, stem: stem.into(), rom, label: None, code: String::new(), shell: None, title: String::new(),
         famicom_label: None,
     };
+    // North American carts only: even a header sold in Europe is drawn on the US cart.
     let terranigma = cart(Platform::Snes, "Terranigma", sfc);
-    assert_eq!(snes_shell_of(&terranigma), Some(SnesShell::Pal));
-    assert_eq!(shell_for(&terranigma), SNES_PAL_SHELL);
+    assert_eq!(snes_shell_of(&terranigma), Some(SnesShell::Us));
+    assert_ne!(shell_for(&terranigma), SNES_PAL_SHELL);
 
     // Akumajou Densetsu: VRC6, a board only Famicom carts had.
     let mut nes = vec![b'N', b'E', b'S', 0x1a, 16, 16, 0x80, 0x10, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -907,6 +918,10 @@ fn a_ripped_rom_with_no_region_in_its_name_goes_by_its_header() {
     let akumajou = cart(Platform::Nes, "Akumajou Densetsu", path);
     assert!(nes_famicom_of(&akumajou));
     assert_ne!(shell_for(&akumajou), NES_SHELL);
+    // The same board named as a North American release keeps the NES cart.
+    let path = d.path().join("Castlevania III (USA).nes");
+    std::fs::copy(d.path().join("Akumajou Densetsu.nes"), &path).unwrap();
+    assert!(!nes_famicom_of(&cart(Platform::Nes, "Castlevania III (USA)", path)));
 }
 
 #[test]
@@ -942,6 +957,8 @@ fn a_famicom_cart_is_small_and_landscape_and_wears_its_chosen_colour() {
     let us = nes("Mario (USA)", None);
     let jp = nes("Mario (Japan)", None);
     assert!(!nes_famicom_of(&us) && nes_famicom_of(&jp));
+    // Released in North America too: the NES cart, not the Famicom one.
+    assert!(!nes_famicom_of(&nes("Excitebike (Japan, USA)", None)));
     assert!(opaque(&us, 0.5, 0.2) && opaque(&us, 0.01, 0.5), "the NES cart lost its body");
     assert!(!opaque(&jp, 0.5, 0.2), "the Famicom cart is as tall as a NES cart");
     assert!(!opaque(&jp, 0.01, 0.7), "the Famicom cart is as wide as a NES cart");

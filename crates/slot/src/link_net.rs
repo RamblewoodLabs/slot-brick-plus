@@ -52,6 +52,9 @@ impl TcpLink {
         bound: Duration,
         cancel: &Cancel,
     ) -> std::io::Result<TcpLink> {
+        if crate::offline::OFFLINE {
+            return Err(crate::offline::io_error());
+        }
         let listener = TcpListener::bind((addr, port))?;
         listener.set_nonblocking(true)?;
         let deadline = Instant::now() + bound;
@@ -90,6 +93,9 @@ impl TcpLink {
         bound: Duration,
         cancel: &Cancel,
     ) -> std::io::Result<TcpLink> {
+        if crate::offline::OFFLINE {
+            return Err(crate::offline::io_error());
+        }
         let deadline = Instant::now() + bound;
         loop {
             if cancel.is_cancelled() {
@@ -112,6 +118,9 @@ impl TcpLink {
     }
 
     pub fn join(addr: &str, port: u16) -> std::io::Result<TcpLink> {
+        if crate::offline::OFFLINE {
+            return Err(crate::offline::io_error());
+        }
         TcpLink::wrap(TcpStream::connect((addr, port))?)
     }
 

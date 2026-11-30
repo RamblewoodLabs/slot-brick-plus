@@ -7899,7 +7899,8 @@ impl CartMenu {
         let rows = match cart.platform {
             // A NES cart's plastic can be chosen: the Zeldas came in gold, the rest in grey.
             Platform::Nes => vec![CartRow::Shape, CartRow::Colour, CartRow::Reset],
-            Platform::Snes => vec![CartRow::Shape, CartRow::Reset],
+            // North American carts only: a SNES cart has no PAL shape to pick.
+            Platform::Snes => vec![CartRow::Reset],
             Platform::Gb | Platform::Gbc => vec![
                 CartRow::Colour,
                 CartRow::Finish,

@@ -55,6 +55,9 @@ pub struct Profile {
     /// its flat edge is carried out instead, so no lettering is lost (a square HuCard label
     /// in a tall window).
     pub label_cut: f32,
+    /// How far (ln) a label cut from a cart photo may be stretched to the window before any of
+    /// it is cut away instead.
+    pub photo_stretch: f32,
 }
 
 const CART: &[Kind] = &[Kind::Texture, Kind::Photo, Kind::Box, Kind::Logo];
@@ -78,6 +81,7 @@ const BASE: Profile = Profile {
     black_field: false,
     whole_object: false,
     label_cut: 0.419, // 1.6 × ln(1.3)
+    photo_stretch: 0.06, // ln(1.06), as for every picture
 };
 
 const fn photo(label: [f32; 4], plastic: [f32; 4], aspect: f32) -> Option<Photo> {
@@ -113,8 +117,11 @@ pub fn profile(dir: &str) -> Profile {
             photo_alt: photo([0.08, 0.12, 0.92, 0.80], [0.3, 0.88, 0.7, 0.95], 1.5),
             ..p("NES")
         },
+        // ScreenScraper's US SNES cart render (the whole front, 1.56 wide to 1 tall): the
+        // label is 82.5 x 37 mm, measured on the render at [0.2097, 0.0214, 0.7895, 0.42].
         "SNES" => Profile {
-            photo: photo([0.20, 0.008, 0.807, 0.432], [0.25, 0.47, 0.75, 0.55], 1.08),
+            photo: photo([0.21, 0.022, 0.789, 0.42], [0.25, 0.47, 0.75, 0.55], 1.564),
+            photo_alt: photo([0.20, 0.008, 0.807, 0.432], [0.25, 0.47, 0.75, 0.55], 1.08),
             ..p("SNES")
         },
         // The disc is the label: the scan is kept whole, cut round by the shelf.
@@ -136,8 +143,13 @@ pub fn profile(dir: &str) -> Profile {
             photo: photo([0.158, 0.02, 0.842, 0.848], [0.03, 0.4, 0.09, 0.8], 1.47),
             ..p("MD")
         },
+        // The 32X label is 75 x 43 mm on a 111 x 72 mm cart (its own well, not the Genesis
+        // one): the top of the face, the yellow "32X" strip at its left included.
         "32X" => Profile {
-            photo: photo([0.18, 0.03, 0.82, 0.74], [0.03, 0.4, 0.09, 0.8], 1.52),
+            // ScreenScraper's 32X cart pictures all share one render, its label 1.66 wide to
+            // 1 tall against the real 1.74: that 5% is given back by a stretch, never a cut.
+            photo: photo([0.185, 0.141, 0.815, 0.712], [0.03, 0.75, 0.09, 0.95], 1.50),
+            photo_stretch: 0.077, // ln(1.08)
             ..p("32X")
         },
         // The Sega Card's label is box-style art.
@@ -220,8 +232,10 @@ pub fn profile(dir: &str) -> Profile {
             photo: photo([0.31, 0.14, 0.71, 0.95], [0.1, 0.5, 0.2, 0.9], 1.55),
             ..p("N64")
         },
+        // The DS label is 26.3 x 28.5 mm on the 33 x 35 mm card, from the NINTENDO DS
+        // header to the NTR code line (Nintendo's label template).
         "NDS" => Profile {
-            photo: photo([0.07, 0.12, 0.93, 0.86], [0.1, 0.9, 0.9, 0.97], 0.95),
+            photo: photo([0.09, 0.045, 0.91, 0.875], [0.1, 0.9, 0.9, 0.97], 0.92),
             ..p("NDS")
         },
         "PSP" => Profile {

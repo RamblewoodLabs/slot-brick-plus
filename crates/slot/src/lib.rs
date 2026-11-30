@@ -33,6 +33,7 @@ pub mod link_start;
 pub mod link_state;
 pub mod menu_status;
 pub mod net;
+pub mod offline;
 pub mod offline_ra;
 pub mod od_launch;
 pub mod overlay;

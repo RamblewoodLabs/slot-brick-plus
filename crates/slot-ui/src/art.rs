@@ -29,6 +29,46 @@ pub fn cover_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Vec<u8
     Some(out)
 }
 
+/// A cart label fitted to its window without losing any of it: a label already the window's
+/// shape (within 2%) fills it as `cover` does; one a little off (within 6%) is stretched by an
+/// amount nobody can see; one further off (made for an older window, or picked by hand) is shown
+/// whole, the rest of the window filled with the colour round its edge. A label is never cut by
+/// more than 2% of a side, so no title or logo is lost at an edge.
+pub fn label_cover_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Vec<u8>> {
+    if sw == 0 || sh == 0 || w == 0 || h == 0 || src.len() < (sw * sh * 4) as usize {
+        return None;
+    }
+    let miss = ((sw as f32 / sh as f32) / (w as f32 / h as f32)).ln().abs();
+    if miss <= LABEL_CUT_MAX {
+        return cover_rgba(src, sw, sh, w, h);
+    }
+    if miss <= LABEL_STRETCH_MAX {
+        let (sx, sy) = (sw as f32 / w as f32, sh as f32 / h as f32);
+        let mut out = vec![0u8; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let px = box_average(
+                    src,
+                    sw,
+                    sh,
+                    x as f32 * sx,
+                    y as f32 * sy,
+                    (x + 1) as f32 * sx,
+                    (y + 1) as f32 * sy,
+                );
+                out[((y * w + x) * 4) as usize..][..4].copy_from_slice(&px);
+            }
+        }
+        return Some(out);
+    }
+    contain_rgba(src, sw, sh, w, h)
+}
+
+/// A cut this small (ln of the shapes' ratio) is invisible: the label fills its window.
+const LABEL_CUT_MAX: f32 = 0.0198; // ln(1.02)
+/// A stretch this small is invisible too.
+const LABEL_STRETCH_MAX: f32 = 0.0583; // ln(1.06)
+
 /// A Vectrex box cover (or already-cut overlay) fitted to the console's screen.
 /// The overlay illustration is cut from the box when it is there, so the screen
 /// shows one image, not the whole cover with the overlay pictured inside it.
@@ -70,6 +110,11 @@ pub fn label_fit_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Ve
     if (from / to).max(to / from) < LABEL_TURNED {
         return cover_rgba(src, sw, sh, w, h);
     }
+    contain_rgba(src, sw, sh, w, h)
+}
+
+/// The whole picture, as large as fits, centred; the rest filled with the colour round its edge.
+fn contain_rgba(src: &[u8], sw: u32, sh: u32, w: u32, h: u32) -> Option<Vec<u8>> {
     let scale = (w as f32 / sw as f32).min(h as f32 / sh as f32);
     let (dw, dh) = (sw as f32 * scale, sh as f32 * scale);
     let (dx, dy) = ((w as f32 - dw) / 2.0, (h as f32 - dh) / 2.0);
@@ -143,7 +188,7 @@ fn box_average(src: &[u8], sw: u32, sh: u32, x0: f32, y0: f32, x1: f32, y1: f32)
     out
 }
 
-fn decode(path: &Path) -> Option<(Vec<u8>, u32, u32)> {
+pub(crate) fn decode(path: &Path) -> Option<(Vec<u8>, u32, u32)> {
     let bytes = std::fs::read(path).ok()?;
     let orientation = exif_chunk(&bytes).and_then(exif_orientation).unwrap_or(1);
     let mut dec = png::Decoder::new(bytes.as_slice());
@@ -274,5 +319,53 @@ pub(crate) fn unpremultiply(rgba: &mut [u8]) {
         for c in &mut px[..3] {
             *c = ((*c as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8;
         }
+    }
+}
+
+#[cfg(test)]
+mod label_cover_tests {
+    use super::label_cover_rgba;
+
+    /// A w x h picture, red with a one-pixel green frame (the "lettering at the edge").
+    fn framed(w: u32, h: u32) -> Vec<u8> {
+        let mut v = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let edge = x == 0 || y == 0 || x + 1 == w || y + 1 == h;
+                v.extend_from_slice(if edge { &[0, 255, 0, 255] } else { &[255, 0, 0, 255] });
+            }
+        }
+        v
+    }
+
+    fn green(px: &[u8]) -> bool {
+        px[1] > 60
+    }
+
+    #[test]
+    fn a_label_much_too_tall_is_shown_whole() {
+        // The 32X label made for the old 240 x 197 window, in the new 232 x 131 one.
+        let (sw, sh, w, h) = (240, 197, 232, 131);
+        let out = label_cover_rgba(&framed(sw, sh), sw, sh, w, h).unwrap();
+        // Its top and bottom rows (the frame) are still there: nothing was cut away.
+        let col = (w / 2) as usize;
+        let rows: Vec<bool> = (0..h as usize).map(|y| green(&out[(y * w as usize + col) * 4..])).collect();
+        assert!(rows.iter().filter(|g| **g).count() >= 2, "top and bottom edge kept");
+    }
+
+    #[test]
+    fn a_label_a_little_off_is_stretched_not_cut() {
+        let (sw, sh, w, h) = (216, 181, 256, 206); // 4% off
+        let out = label_cover_rgba(&framed(sw, sh), sw, sh, w, h).unwrap();
+        assert!(green(&out[((h as usize / 2) * w as usize) * 4..]), "left edge kept");
+        assert!(green(&out[((w / 2) as usize) * 4..]), "top edge kept");
+    }
+
+    #[test]
+    fn a_label_the_windows_shape_fills_it() {
+        let (sw, sh) = (440, 390);
+        let out = label_cover_rgba(&framed(sw, sh), sw, sh, 220, 195).unwrap();
+        assert_eq!(out.len(), 220 * 195 * 4);
+        assert!(!green(&out[((97 * 220) + 110) * 4..]), "middle is the label");
     }
 }
