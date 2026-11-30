@@ -2740,3 +2740,96 @@ fn a_cart_refused_mid_turn_turns_back_from_where_it_got_to() {
     assert!(took < 0.3, "{took}s to turn back 0.2s of turn");
     assert!(took > 0.1, "{took}s: it jumped back");
 }
+
+/// Where the cart going in is: (turning, sliding, holding seated) by its own clock.
+fn insert_stage(a: &App) -> Option<u8> {
+    match a.phase() {
+        Phase::Inserting { t, .. } if *t < 0.0 => Some(0),
+        Phase::Inserting { t, .. } if *t < SEATED_AT => Some(1),
+        Phase::Inserting { .. } => Some(2),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_long_frame_while_the_cart_goes_in_does_not_skip_the_slide() {
+    // The core opening, the turn's frames arriving or a save landing can hold up one frame
+    // for seconds; that frame used to move the cart its whole length and start the game.
+    let mut a = app_with_carts(&["Emerald", "Zzz"]);
+    a.apply(Action::Insert);
+    a.on_core_ready();
+    a.update(1.0 / 60.0);
+    a.update(3.0);
+    assert!(
+        matches!(a.phase(), Phase::Inserting { .. }),
+        "a 3 s frame skipped the insert"
+    );
+    // Turn to the end, then: every frame of the slide is still to be drawn.
+    while insert_stage(&a) == Some(0) {
+        a.update(3.0);
+    }
+    let mut slide = 0;
+    let mut hold = 0;
+    while let Some(stage) = insert_stage(&a) {
+        match stage {
+            1 => slide += 1,
+            _ => hold += 1,
+        }
+        a.update(3.0);
+    }
+    assert!(matches!(a.phase(), Phase::Playing { .. }));
+    let least = |s: f32| (s / slot::app::MAX_CART_STEP_S).floor() as u32;
+    assert!(slide >= least(SEATED_AT), "only {slide} frames of slide");
+    assert!(
+        hold >= least(INSERT_S - SEATED_AT),
+        "only {hold} frames seated"
+    );
+}
+
+#[test]
+fn every_frame_slow_still_shows_the_turn_the_slide_and_the_seat() {
+    let mut a = app_with_carts(&["Emerald", "Zzz"]);
+    a.apply(Action::Insert);
+    a.on_core_ready();
+    let mut seen = [0u32; 3];
+    for _ in 0..1000 {
+        let Some(stage) = insert_stage(&a) else { break };
+        seen[stage as usize] += 1;
+        a.update(0.5);
+    }
+    assert!(matches!(a.phase(), Phase::Playing { .. }));
+    assert!(seen.iter().all(|&n| n >= 3), "stages drawn {seen:?}");
+}
+
+#[test]
+fn a_long_frame_as_the_cart_comes_out_does_not_skip_the_eject() {
+    // Writing the save state on eject (or the RG280V's screen coming back after an
+    // emulator) takes a while; the cart still slides out and turns back in view.
+    let mut a = playing("Emerald");
+    a.apply(Action::Eject);
+    a.update(5.0);
+    a.update(5.0);
+    assert!(
+        matches!(a.phase(), Phase::Ejecting { .. }),
+        "a 5 s frame skipped the eject"
+    );
+    let mut frames = 0;
+    while matches!(a.phase(), Phase::Ejecting { .. }) && frames < 1000 {
+        a.update(5.0);
+        frames += 1;
+    }
+    assert!(matches!(a.phase(), Phase::Shelf));
+    let turn = slot_ui::turn::seconds(Platform::Gba);
+    let least = ((EJECT_S + turn) / slot::app::MAX_CART_STEP_S).floor() as u32 - 2;
+    assert!(frames >= least, "the eject showed in {frames} frames");
+}
+
+#[test]
+fn the_turn_is_a_little_quicker_and_the_slide_unchanged() {
+    // Authored 64 frames at 30 fps and a half-second rest, at 1.4× and then 1.2×.
+    let spin = slot_ui::turn::seconds(Platform::Nes);
+    assert!((spin - 2.6333 / 1.4 / 1.2).abs() < 0.01, "spin is {spin}s");
+    assert!(spin < 1.6, "spin is {spin}s, was 1.88");
+    assert!((SEATED_AT - 0.45 / 1.4).abs() < 0.001);
+    assert!((INSERT_S - 0.73 / 1.4).abs() < 0.001);
+}
