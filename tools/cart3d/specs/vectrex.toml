@@ -1,0 +1,46 @@
+# Spec for Vectrex (console, as modelled) (vectrex). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "vectrex"
+name = "Vectrex (console, as modelled)"
+kind = "console"
+
+[shell]
+w_mm = 240.0
+h_mm = 360.0
+d_mm = 160.0
+
+[label]
+w_mm = 190.0
+h_mm = 214.0
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 240.0
+h_mm = 360.0
+d_mm = 160.0
+label_w_mm = 190.0
+label_h_mm = 214.0
+# delta vs spec: shell +0.00 +0.00 +0.00, label +0.00 +0.00
+
+[features]
+kind = "vector monitor cabinet as the Slot 'shell'"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "Slot models the Vectrex console, not the game cart"
+name = "product choice"
+url = ""
+note = """A real Vectrex cartridge is listed on ConsoleMods as 74.5 W? x 71.5 x 22.8 (GCE/MB Vectrex row, 71.5 x 74.5 x 22.8). Do not QA the console against the cart figure."""
+
+[sources.label]
+[[sources.label.item]]
+value = "190 x 214 screen/bezel art area in the model"
+name = "current model"
+url = ""
+
+disagreements = """
+The cart (71.5 x 74.5 x 22.8, ConsoleMods) is a different object. QA the console dimensions as a stylized model; they are design figures, not a single official caliper set (real Vectrex cabinets vary slightly by revision).
+"""
+
+notes = """Could not independently verify 240 x 360 x 160 against a particular cabinet revision."""
+

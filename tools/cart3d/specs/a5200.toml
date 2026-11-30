@@ -1,0 +1,55 @@
+# Spec for Atari 5200 (a5200). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "a5200"
+name = "Atari 5200"
+kind = "cart"
+
+[shell]
+# Adopted 112 wide x 104 tall x 20: Reddit's 112 x 104, ConsoleMods 104 x 112 as swapped axes.
+# A landscape 85.73 mm label only fits the wider face.
+w_mm = 112.0
+h_mm = 104.0
+d_mm = 20.0
+
+[label]
+w_mm = 85.73
+h_mm = 69.85
+corner_r_mm = 2.0
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 112.0
+h_mm = 103.0
+d_mm = 22.0
+label_w_mm = 70.4
+label_h_mm = 59.1
+# delta vs spec: shell +8.00 -9.00 +2.00, label -15.33 -10.75
+
+[features]
+plastic = "black, typically silver labels"
+shape = "largest Atari cart; described as '2600-tall, SNES-ish-wide'"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "104 W x 112 H x 20"
+name = "ConsoleMods Dimensions (gsx115)"
+url = "https://consolemods.org/wiki/Dimensions_for_Game_Cartridges"
+note = """Listed height 112, width 104, thickness 20"""
+[[sources.shell.item]]
+value = "112 x 104 x 20"
+name = "Reddit 2014 (same author family)"
+url = "https://www.reddit.com/r/gamecollecting/comments/23stkf/q_dimensions_for_game_cartridges/"
+note = """Axes may be swapped in one of the two tables"""
+
+[sources.label]
+[[sources.label.item]]
+value = "85.73 x 69.85, r=2 (landscape)"
+name = "AtariAge / Minimax"
+url = "https://minimax-converter.com/tools/create-game-cartridge-label/"
+
+disagreements = """
+Current model 112 x 103 x 22 with a 70.4 x 59.1 label is well short of the AtariAge label 85.73 x 69.85 (about 15 x 11 mm). Shell: adopt 104 x 112 x 20 or 112 x 104 x 20 after a photo overlay decides which axis is which. The label is landscape and large, so the wider face should be the left-right of the label. Likely the model has W/H close but the label well is too small, and thickness is 2 mm high.
+"""
+
+notes = """Priority fix: label well. Confirm W/H against an Evan-Amos or similar photo in the visual pass."""
+

@@ -74,6 +74,10 @@ fn pixel_alpha(face: &slot_ui::CartFace, x: u32, y: u32) -> u8 {
     face.rgba[((y * face.w + x) * 4 + 3) as usize]
 }
 
+/// The modelled carts' label sits in a recess: its outermost pixels are in the lip's shadow
+/// (2 px on the GBA's top edge), so colour checks start this far in.
+const LIP: u32 = 3;
+
 fn label_pixel(face: &slot_ui::CartFace, x: u32, y: u32) -> [u8; 3] {
     pixel(face, LABEL_X + x, LABEL_Y + y)
 }
@@ -115,8 +119,8 @@ fn a_label_that_decodes_is_what_the_face_shows() {
     write_label(&d, "Labelled.png", 64, 64, |_, _| [0xd0, 0x20, 0xa0]);
     let face = cart_face(&scan(d.path()).unwrap()[0]);
     assert_eq!((face.w, face.h), (CART_W, CART_H));
-    for y in [0, LABEL_H / 2, LABEL_H - 1] {
-        for x in [0, LABEL_W / 2, LABEL_W - 1] {
+    for y in [LIP, LABEL_H / 2, LABEL_H - 1 - LIP] {
+        for x in [LIP, LABEL_W / 2, LABEL_W - 1 - LIP] {
             let got = label_pixel(&face, x, y);
             assert!(lit_like(got, [0xd0, 0x20, 0xa0]), "at {x},{y}: {got:?}");
         }
@@ -133,8 +137,8 @@ fn a_label_of_the_wrong_aspect_is_cropped_not_squashed() {
         _ => [0x00, 0x00, 0xff],
     });
     let face = cart_face(&scan(d.path()).unwrap()[0]);
-    for y in 0..LABEL_H {
-        for x in 0..LABEL_W {
+    for y in LIP..LABEL_H - LIP {
+        for x in LIP..LABEL_W - LIP {
             let got = label_pixel(&face, x, y);
             assert!(lit_like(got, [0xff, 0xff, 0xff]), "at {x},{y}: {got:?}");
         }
@@ -156,7 +160,8 @@ fn a_long_title_stays_inside_the_label() {
             for x in 0..LABEL_W {
                 let edge =
                     x < margin || y < margin || x >= LABEL_W - margin || y >= LABEL_H - margin;
-                if edge {
+                let lip = x < LIP || y < LIP || x >= LABEL_W - LIP || y >= LABEL_H - LIP;
+                if edge && !lip {
                     let got = label_pixel(&face, x, y);
                     assert!(
                         lit_like(got, bg),
@@ -669,7 +674,8 @@ fn a_game_boy_title_stays_inside_its_near_square_label() {
                     || y < margin
                     || x >= GB_LABEL_W - margin
                     || y >= GB_LABEL_H - margin;
-                if edge {
+                let lip = x < LIP || y < LIP || x >= GB_LABEL_W - LIP || y >= GB_LABEL_H - LIP;
+                if edge && !lip {
                     let got = at(x, y);
                     assert!(
                         lit_like(got, bg),
@@ -736,7 +742,7 @@ fn a_clear_pak_shows_its_board_and_a_solid_one_does_not() {
     let carts = scan(d.path()).unwrap();
     let face = |stem: &str| cart_face(carts.iter().find(|c| c.stem == stem).expect("scanned"));
     let (clear, grey) = (face("Clear"), face("Grey"));
-    let (board, contact) = ((gx(24), GB_CART_H / 2), (gx(26), GB_CART_H - gy(8)));
+    let board = (gx(24), GB_CART_H / 2);
 
     let [r, g, b] = pixel(&clear, board.0, board.1);
     assert!(
@@ -744,17 +750,26 @@ fn a_clear_pak_shows_its_board_and_a_solid_one_does_not() {
         "no board beside the label: {:?}",
         [r, g, b]
     );
-    let [r, _, b] = pixel(&clear, contact.0, contact.1);
-    assert!(r > b + 20, "no gold contact at the bottom: {:?}", [r, b]);
+    // The gold fingers show through the clear plastic in the band under the label (the 3D
+    // model's lowest rows are the board edge in shadow, so look across the whole band).
+    let gold = |f: &slot_ui::CartFace| {
+        (GB_CART_H * 88 / 100..GB_CART_H)
+            .flat_map(|y| (0..GB_CART_W).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let [r, _, b] = pixel(f, x, y);
+                pixel_alpha(f, x, y) > 200 && r > 60 && r > b + 20
+            })
+            .count()
+    };
+    assert!(gold(&clear) > 100, "no gold contacts at the bottom: {}", gold(&clear));
+    assert_eq!(gold(&grey), 0, "the grey pak shows its contacts through it");
 
-    for (x, y) in [board, contact] {
-        let [r, g, b] = pixel(&grey, x, y);
-        assert!(
-            r.abs_diff(g) < 12 && g.abs_diff(b) < 12,
-            "the grey pak shows something through it at {x},{y}: {:?}",
-            [r, g, b]
-        );
-    }
+    let [r, g, b] = pixel(&grey, board.0, board.1);
+    assert!(
+        r.abs_diff(g) < 12 && g.abs_diff(b) < 12,
+        "the grey pak shows something through it at {board:?}: {:?}",
+        [r, g, b]
+    );
 }
 
 #[test]

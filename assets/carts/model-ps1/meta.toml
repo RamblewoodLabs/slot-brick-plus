@@ -1,6 +1,7 @@
-# model-ps1: Blender model ps1 (~/Projects/slot-cart-renders, scripts/carts_classic.py), v3.
-# Shell is 300x300 RGBA, the box cart.rs draws this cart in; real cart 120.0x120.0 mm.
-# Label window: the procedural label panel, so label fitting and layout are unchanged.
+# model-ps1: cart3d model ps1 (tools/cart3d), seen 0 degrees from above.
+# Shell is 300x300 RGBA, downscaled from a 960 px master. Real cart 120.0x120.0 mm.
+# Label window in shell pixels, origin top-left, y down. mask.png keeps the recess corners;
+# shade.png (when present) multiplies the label with the light it would catch on the cart.
 x = 0
 y = 0
 w = 300

@@ -1,0 +1,48 @@
+# Spec for PlayStation Portable (UMD) (psp). All sizes in millimetres.
+# w = left-right, h = bottom-to-top (insert axis), d = front-to-back thickness.
+system = "psp"
+name = "PlayStation Portable (UMD)"
+kind = "umd"
+
+[shell]
+w_mm = 65.0
+h_mm = 64.0
+d_mm = 4.2
+
+[label]
+w_mm = 58.0
+h_mm = 58.0
+
+[model_now]
+# Values from the 24b53520 cart3d renders (info.json), before this QA pass.
+w_mm = 65.0
+h_mm = 64.0
+d_mm = 4.2
+label_w_mm = 58.0
+label_h_mm = 58.0
+# delta vs spec: shell +1.00 +0.00 +0.20, label +0.00 +0.00
+
+[features]
+window = "circular disc window on the back / underside, aluminium-looking disc visible"
+shape = "rectangular caddy with a large rounded disc, ~4 mm thick"
+
+[sources.shell]
+[[sources.shell.item]]
+value = "64 mm diameter disc in a ~64 x 4 mm caddy; common listings 65 x 64 x 4"
+name = "UMD (Universal Media Disc) references / current model"
+url = "https://en.wikipedia.org/wiki/Universal_Media_Disc"
+note = """The optical disc itself is 64 mm; the caddy is a slightly larger rectangle with a rounded disc window"""
+
+[sources.label]
+[[sources.label.item]]
+value = "58 x 58 working face (disc art in the window)"
+name = "current model"
+url = ""
+
+disagreements = """
+Model 65 x 64 x 4.2 vs a 64 mm disc in a 4 mm caddy. Adopt 64 x 64 x 4 for the disc/caddy body; 1 mm / 0.2 mm residuals to confirm against a photo overlay.
+"""
+
+notes = """The important visual is the back disc window, already present."""
+
+# QA pass 3 (29 Nov 2026): shell back to the SCEI spec sheet 65 W x 64 D x 4.2 mm (May 2004 press release; de.wikipedia); the earlier 64 x 64 x 4 was a misread of the 64 mm disc figure. Back now shows the whole disc through a clear back with the open read slot (photo: Takobou, CC BY-SA 3.0).
