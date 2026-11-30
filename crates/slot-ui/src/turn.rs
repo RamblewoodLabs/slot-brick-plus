@@ -19,8 +19,13 @@ pub fn of(platform: Platform) -> Option<&'static Turn> {
 /// are 1/1.4 ≈ 0.714 of what they were.
 pub const CART_ANIM_SPEED: f32 = crate::ANIM_SPEED;
 
+/// The turn (and a Game & Watch's open) plays this much faster again, on top of
+/// [`crate::ANIM_SPEED`]: 1.2 is 20% faster, so a spinning cart's turn is about 1.57 s, not
+/// 1.88 s. The slide into the slot is not affected.
+pub const TURN_SPEED: f32 = 1.2;
+
 fn paced(seconds: f32) -> f32 {
-    crate::paced_s(seconds)
+    crate::paced_s(seconds) / TURN_SPEED
 }
 
 /// Authored length of a platform's turn, before [`crate::ANIM_SPEED`].

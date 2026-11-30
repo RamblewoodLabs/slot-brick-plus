@@ -307,38 +307,6 @@ pub fn run() {
         }
         let began = Instant::now();
         frontend.advance(&mut input);
-        #[cfg(feature = "rg280v")]
-        if let Some(mut cmd) = frontend.take_external_launch() {
-            drop(compositor);
-            drop(surface);
-            cmd.env("SLOT_ROOT", &root);
-            eprintln!("slotted: starting {cmd:?}");
-            match cmd.status() {
-                Ok(st) => eprintln!("slotted: emulator exited {st}"),
-                Err(e) => eprintln!("slotted: emulator: {e}"),
-            }
-            let surface_again = match SdlSurface::new() {
-                Ok(s) => s,
-                Err(e) => {
-                    eprintln!("slot: {e}");
-                    std::process::exit(1);
-                }
-            };
-            let mut compositor_again = match Compositor::new(&surface_again) {
-                Ok(c) => c,
-                Err(e) => {
-                    eprintln!("slot: {e}");
-                    std::process::exit(1);
-                }
-            };
-            frontend.upload_shelf_faces(&mut compositor_again);
-            frontend.upload_bezel(&mut compositor_again, surface_again.window_size());
-            frontend.upload_menu_faces(&mut compositor_again);
-            frontend.finish_external_launch();
-            compositor = compositor_again;
-            surface = surface_again;
-            continue;
-        }
         #[cfg(all(feature = "brick", not(feature = "rg35xxsp")))]
         if input.exit_requested() {
             cpu.restore();
@@ -468,6 +436,41 @@ pub fn run() {
         });
         slot::latency::swapped(swap_took.as_secs_f64() * 1000.0);
         let dropped = pacer.swapped(work, swap_took > Duration::from_millis(1));
+        // The cart is seated and that frame is on the screen: only now does the emulator
+        // take it over, so the slide in is always seen to the end.
+        #[cfg(feature = "rg280v")]
+        if let Some(mut cmd) = frontend.take_external_launch() {
+            drop(compositor);
+            drop(surface);
+            cmd.env("SLOT_ROOT", &root);
+            eprintln!("slotted: starting {cmd:?}");
+            match cmd.status() {
+                Ok(st) => eprintln!("slotted: emulator exited {st}"),
+                Err(e) => eprintln!("slotted: emulator: {e}"),
+            }
+            let surface_again = match SdlSurface::new() {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("slot: {e}");
+                    std::process::exit(1);
+                }
+            };
+            let mut compositor_again = match Compositor::new(&surface_again) {
+                Ok(c) => c,
+                Err(e) => {
+                    eprintln!("slot: {e}");
+                    std::process::exit(1);
+                }
+            };
+            frontend.upload_shelf_faces(&mut compositor_again);
+            frontend.upload_bezel(&mut compositor_again, surface_again.window_size());
+            frontend.upload_menu_faces(&mut compositor_again);
+            frontend.finish_external_launch();
+            compositor = compositor_again;
+            surface = surface_again;
+            pacer = Pacer::new();
+            continue;
+        }
         if slot::latency::tracing() {
             frames += 1;
             missed += u32::from(dropped);
