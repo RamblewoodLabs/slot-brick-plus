@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use slot_gfx::{Compositor, Draw, ScreenEffect, TexId, OUT_H, OUT_W};
+use slot_gfx::{Compositor, Draw, TexId, OUT_H, OUT_W};
 
 const PAPER: &[u8] = include_bytes!("../assets/paper.png");
 use slot_input::{InputSource, Millis};
@@ -593,6 +593,22 @@ impl Frontend {
             })
             .collect();
         self.session.app_mut().set_aspect_faces(aspects);
+        let shader_rows = slot_store::Shader::ALL
+            .into_iter()
+            .map(|shader| {
+                let name = quick_value_text(shader).to_ascii_uppercase();
+                let f = menu_face(&format!("SHADER: {name}"));
+                (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h)
+            })
+            .collect();
+        let shader_names = slot_store::Shader::ALL
+            .into_iter()
+            .map(|shader| {
+                let f = slot_ui::small_menu_face(quick_value_text(shader));
+                (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h)
+            })
+            .collect();
+        self.session.app_mut().set_shader_faces(shader_rows, shader_names);
         let mut up = |f: UndoFace| (compositor.create_texture(f.w, f.h, &f.rgba), f.w, f.h);
         let labels = QuickRow::ALL
             .iter()
@@ -783,13 +799,7 @@ impl Frontend {
     pub fn compose(&mut self, compositor: &mut Compositor) {
         compositor.set_blue_light(self.session.app().blue_light());
         compositor.set_picture(self.session.app().picture_rect());
-        compositor.set_screen_effect(match self.session.app().screen_shader() {
-            slot_store::Shader::Off => ScreenEffect::None,
-            slot_store::Shader::Lcd3x => ScreenEffect::Lcd3x,
-            slot_store::Shader::Grid => ScreenEffect::Grid,
-            slot_store::Shader::Dot => ScreenEffect::Dot,
-            slot_store::Shader::Simpletex => ScreenEffect::Simpletex,
-        });
+        compositor.set_screen_effect(crate::app::screen_effect(self.session.app().screen_shader()));
         compositor.set_shake(self.session.app().screen_shake());
         compositor.set_screen_power(self.session.app().screen_power());
         compositor.set_frame_lift(self.session.app().frame_lift());
@@ -1565,5 +1575,17 @@ mod power_render_tests {
         assert!(f.needs_render(),"clock and asynchronous artwork must refresh");
         f.last_render=Instant::now();f.draws.clear();
         assert!(f.needs_render(),"changed drawing commands must redraw");
+    }
+}
+
+/// A shader's name as the menus print it.
+fn quick_value_text(shader: slot_store::Shader) -> &'static str {
+    match shader {
+        slot_store::Shader::Off => "Off",
+        slot_store::Shader::Lcd3x => "LCD3x",
+        slot_store::Shader::Grid => "Grid",
+        slot_store::Shader::Dot => "Dot",
+        slot_store::Shader::Simpletex => "Simpletex",
+        slot_store::Shader::Sharp => "Sharp",
     }
 }

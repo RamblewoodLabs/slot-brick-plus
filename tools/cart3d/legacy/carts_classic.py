@@ -229,43 +229,42 @@ def gb_classic(m): return _gb(m, False)
 def gbc_classic(m): return _gb(m, True)
 
 # ------------------------------------------------------------------ Game Boy Advance
+# As the Game Boy paks: the front is Slot's own drawing of it (upstream Slot's cart.svg, cart_detail.svg
+# and lettering_gba.png, with the open bottom edge seen from a little below; crates/slot-ui `drawn_face`
+# -> textures/gba_front_tint.png by tests/cart3d_gb_textures.rs), on a shell of the real size with the
+# modelled back (tri-wing screw, sticker, the stepped band and the board's open bottom edge).
 def gba_classic(m):
     M = _Mats(m)
     VW, VH = 240.0, 141.0
     kx, ky = 60.0 / 240.0, 35.0 / 141.0               # 60 mm across the shoulders, 35 x 8 mm; body ~56.8
     f = _map(VW, VH, kx, ky)
     T = 8.0; zs = -T * 0.55
-    # cart.svg: the top corners are ~12-unit round arcs
-    # Evan-Amos GBA cart: boxed shoulder wings with a square step, not a soft taper
+    # cart.svg's outline: boxed shoulder wings with a square step, ~12-unit round top corners
     _ol = [(0, 0), (0, 28.9), (6.5, 28.9), (6.5, 136.7), (11.1, 141), (228.9, 141), (233.5, 136.7),
            (233.5, 28.9), (240, 28.9), (240, 0)]
     _rl = [1.0, 0.25, 0.25, 0.5, 0, 0, 0.5, 0.25, 0.25, 1.0]
-    outline = _pts(f, _ol)
-    out = fillet(outline, _rl)
-    # front-bottom window over the gold fingers (Evan-Amos GBA cartridge).
-    # 0.3 mm above y=0 so the bevel cannot grow a lip below the cart.
-    hn_front = 2.2
-    finger_win = _box(f, 22.0, VH - (hn_front / ky), 218.0, VH - (0.3 / ky), 0.3)
-    prism('front', out, zs, -0.5, M.tint, bevel=0.5, holes=[_rev(finger_win)])
-    lab = (35.20, 34.15, 207.20, 122.78)              # 43 x 22 mm
-    well = _box(f, lab[0] - 2.0, lab[1] - 2.0, lab[2] + 2.0, lab[3] + 2.0, 0.6)
-    arrow = _pts(f, [(99.5, 125.9), (139.3, 125.9), (119.4, 131.5)])   # kept clear of the finger window (holes must not overlap)
-    # the crescent grip along the top edge
-    arc = []
-    for i in range(21):
-        t = i / 20.0; x = 33.0 + (207.0 - 33.0) * t; y = 22.4 - 15.0 * math.sin(math.pi * t)
-        arc.append(f(x, y))
-    for i in range(20, -1, -1):
-        t = i / 20.0; x = 33.0 + (207.0 - 33.0) * t; y = 22.4 - 11.0 * math.sin(math.pi * t) + 0.4
-        arc.append(f(x, y))
-    def _area(p): return sum(p[n][0] * p[(n + 1) % len(p)][1] - p[(n + 1) % len(p)][0] * p[n][1] for n in range(len(p)))
-    arc_hole = arc if (_area(arc) > 0) != (_area(_rev(well)) > 0) else _rev(arc)
-    # bevel kept at 0.1: with 0.32 the curve offset flips the fill once there are 3+ holes and the face covered the label
-    prism('face', out, -0.55, 0.0, M.tint, bevel=0.1, holes=[_rev(well), _rev(arrow), _rev(finger_win), arc_hole])
-    flat('label', _box(f, *lab, 0.5), -0.42, m.paper)
-    # the thumb crescent is a recessed groove (~0.9 mm) with the mark raised on its floor
-    prism('crescentfloor', arc, -0.9, -0.5, M.tint, bevel=0.1)
-    etext('GAME BOY ADVANCE', 1.9, f(120, 18.5)[0], f(120, 18.5)[1], -0.62, 0.42, M.tint, spacing=1.05)
+    out = fillet(_pts(f, _ol), _rl)
+    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
+    frame = (fx0, fy0, fx1, fy1)
+    # the front half, plain: everything on it is the drawing
+    prism('front', out, zs, 0.0, M.tint, bevel=0.12)
+    # Slot's label slot (post.py panel 135..875 x 231..882 of the face, in thousandths)
+    lx0, ly0, lx1, ly1 = 0.135 * VW, 0.231 * VH, 0.875 * VW, 0.882 * VH
+    a0, a1 = f(lx0, ly1), f(lx1, ly0)
+    slot = rr(a0[0], a0[1], a1[0], a1[1], 0.0001)
+    fr = _drawn('front_face', fillet(_pts(f, _ol), _rl), [_rev(slot)], 0.03, _gb_tex('gba_front_tint.png'), frame,
+                False, 'tint plastic face')
+    # where the drawing is clear (its antialiased rim) the plastic itself shows, not black
+    nt = fr.data.materials[0].node_tree
+    tex = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    mix = nt.nodes.new('ShaderNodeMixRGB'); mix.inputs['Color1'].default_value = (0.325, 0.31, 0.27, 1)
+    nt.links.new(tex.outputs['Alpha'], mix.inputs['Fac']); nt.links.new(tex.outputs['Color'], mix.inputs['Color2'])
+    nt.links.new(mix.outputs['Color'], b.inputs['Base Color'])
+    fr['board'] = _gb_tex('gba_board.png')
+    # the paper: the real 43 x 22 mm label, centred in the slot
+    cx, cy = (a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2
+    LW, LH = 43.0, 22.0
+    flat('label', rr(cx - LW / 2, cy - LH / 2, cx + LW / 2, cy + LH / 2, 0.0001), 0.015, m.paper)
     bx0, bx1 = f(22, 0)[0], f(218, 0)[0]; hn = 5.0; band = 7.5
     outb, rb = _notch_bottom(_ol, _rl, 5, 22, 218, hn / ky, 0.5)
     _stepped_back(M, _fillet_view(f, outb, rb), T, zs, band, 0.8, bevel=0.5)
@@ -273,11 +272,11 @@ def gba_classic(m):
     _screw(M, 0.0, 22.5, -T, r=1.5, bit='tri', boss=True)
     _back_text('Nintendo', 3.4, 0.0, 29.6, -T, M.tint)
     _sticker(M, -21.0, 9.2, 21.0, 18.2, -T, lines=4)
-    (fx0, fy0), (fx1, fy1) = f(0, VH), f(VW, 0)
-    return dict(view_tilt=0, size_mm=(60.0, 35.0, T), label_mm=((lab[2] - lab[0]) * kx, (lab[3] - lab[1]) * ky),
-                frame_box=(fx0, fy0, fx1, fy1), tint=True,
-                notes='GBA Game Pak 60 x 35 x 8 mm across the shoulders (body ~56.8 mm); crescent grip, tri-wing screw and back sticker, '
-                      '32 fingers on the board behind the open bottom of the back.')
+    return dict(view_tilt=0, size_mm=(60.0, 35.0, T), label_mm=(LW, LH),
+                frame_box=frame, tint=True,
+                notes='GBA Game Pak 60 x 35 x 8 mm across the shoulders (body ~56.8 mm): Slot\'s own drawing of the front '
+                      '(as upstream Slot draws it, with the open bottom edge seen from below) on a shell of the real size; '
+                      'tri-wing screw and back sticker, 32 fingers on the board behind the open bottom of the back.')
 
 # ------------------------------------------------------------------ NES / Famicom
 def nes_classic(m):

@@ -94,14 +94,11 @@ pub(crate) fn plastic_px(plastic: &Shell, light: u8, x: u32, y: u32, h: u32) -> 
     let base = match plastic.finish {
         Finish::Solid => plastic.colour,
         Finish::Sheen => cart::chrome_px(plastic.colour, y, h),
-        // clear plastic: lighter, as the light comes through it
-        Finish::Translucent => plastic
-            .colour
-            .map(|c| c + ((255 - c as u32) * 40 / 255) as u8),
+        // clear plastic: its own back seen through it, lit by the light it lets in, as the
+        // shelf face draws it (cart.rs `clear_body`)
+        Finish::Translucent => cart::clear_body(plastic.colour),
         Finish::Glitter if cart::fleck_at(x, y) => [0xff; 3],
-        Finish::Glitter => plastic
-            .colour
-            .map(|c| c + ((255 - c as u32) * 24 / 255) as u8),
+        Finish::Glitter => cart::clear_body(plastic.colour),
     };
     light_px(base, light)
 }

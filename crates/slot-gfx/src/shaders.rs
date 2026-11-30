@@ -89,6 +89,23 @@ void main() {
 #ifdef SLOT_BRICK
         c = vec3(0.0);
 #endif
+    } else if (u_mode > 4.5) {
+        // Sharp bilinear: each game pixel keeps a crisp square middle, and only the screen
+        // pixel or so where two meet is blended, so a picture at a scale that is not a whole
+        // number (a GBA at 4.27x) has no uneven rows or columns, and no grid.
+        vec2 scale = max(u_rect.zw * u_fbo / (u_uv.zw * u_src), vec2(1.0));
+        vec2 texel = uv * u_src;
+        vec2 tf = floor(texel);
+        vec2 cd = texel - tf - 0.5;
+        vec2 region = 0.5 - 0.5 / scale;
+        vec2 p = tf + (cd - clamp(cd, -region, region)) * scale;
+        vec2 i0 = floor(p);
+        vec2 w = p - i0;
+        vec3 s00 = texture2D(u_game, (i0 + vec2(0.5, 0.5)) / u_src).rgb;
+        vec3 s10 = texture2D(u_game, (i0 + vec2(1.5, 0.5)) / u_src).rgb;
+        vec3 s01 = texture2D(u_game, (i0 + vec2(0.5, 1.5)) / u_src).rgb;
+        vec3 s11 = texture2D(u_game, (i0 + vec2(1.5, 1.5)) / u_src).rgb;
+        c = mix(mix(s00, s10, w.x), mix(s01, s11, w.x), w.y);
     } else if (u_mode > 3.5) {
         c = pow(c, vec3(1.05));
         vec2 d = abs(f - 0.5);

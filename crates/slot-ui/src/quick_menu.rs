@@ -890,6 +890,7 @@ pub enum QuickValue {
     Grid,
     Dot,
     Simpletex,
+    Sharp,
     Stock,
     Low,
     Medium,
@@ -928,7 +929,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 43] = [
+    pub const ALL: [QuickValue; 44] = [
         QuickValue::Speed2,
         QuickValue::Speed3,
         QuickValue::Speed4,
@@ -939,6 +940,7 @@ impl QuickValue {
         QuickValue::Grid,
         QuickValue::Dot,
         QuickValue::Simpletex,
+        QuickValue::Sharp,
         QuickValue::Stock,
         QuickValue::Low,
         QuickValue::Medium,
@@ -990,6 +992,7 @@ impl QuickValue {
             QuickValue::Grid => "Grid",
             QuickValue::Dot => "Dot",
             QuickValue::Simpletex => "Simpletex",
+            QuickValue::Sharp => "Sharp",
             QuickValue::Stock => "Stock",
             QuickValue::Low => "Low",
             QuickValue::Medium => "Medium",

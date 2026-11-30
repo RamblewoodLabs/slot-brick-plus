@@ -44,17 +44,20 @@ pub enum PauseChoice {
     SaveState,
     LoadState,
     Picture,
+    /// The screen shader for the system being played, with a preview of each.
+    Shader,
     Reset,
     Buttons,
     Quit,
 }
 
 impl PauseChoice {
-    pub const ALL: [PauseChoice; 7] = [
+    pub const ALL: [PauseChoice; 8] = [
         PauseChoice::Resume,
         PauseChoice::SaveState,
         PauseChoice::LoadState,
         PauseChoice::Picture,
+        PauseChoice::Shader,
         PauseChoice::Reset,
         PauseChoice::Buttons,
         PauseChoice::Quit,
@@ -66,6 +69,7 @@ impl PauseChoice {
             PauseChoice::SaveState => "SAVE STATE",
             PauseChoice::LoadState => "LOAD STATE",
             PauseChoice::Picture => "ASPECT",
+            PauseChoice::Shader => "SHADER",
             PauseChoice::Reset => "RESET GAME",
             PauseChoice::Buttons => "BUTTONS",
             PauseChoice::Quit => "QUIT GAME",
@@ -87,6 +91,20 @@ const MENU_MIN_PX: f32 = 18.0;
 pub(crate) const MENU_H: u32 = 40;
 pub const MENU_PAD: u32 = 18;
 pub(crate) const MENU_INK: [u8; 3] = [0xf6, 0xf4, 0xef];
+
+/// A short line in small type, as under each shader's preview on the pause menu.
+pub fn small_menu_face(label: &str) -> UndoFace {
+    const PX: f32 = 17.0;
+    const H: u32 = 22;
+    let Some(font) = text::label_font() else {
+        return UndoFace { rgba: Vec::new(), w: 0, h: 0 };
+    };
+    let w = text::line_width(font, label, PX, 0.0).ceil() as u32 + 8;
+    let mut rgba = vec![0u8; (w * H * 4) as usize];
+    let layout = text::fit(font, label, w as f32, 1, PX, 12.0);
+    text::draw_centred(&mut rgba, w, H, &layout, MENU_INK);
+    UndoFace { rgba, w, h: H }
+}
 
 pub fn menu_face(label: &str) -> UndoFace {
     let Some(font) = text::label_font() else {

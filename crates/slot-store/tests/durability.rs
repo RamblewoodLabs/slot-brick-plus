@@ -165,7 +165,7 @@ fn a_first_boot_rumbles_and_fast_forwards_silently_at_the_default() {
     assert_eq!(s.ff_speed, FF_SPEED_DEFAULT);
     assert!(!s.ff_sound, "boots with fast forward audible");
     assert!(!s.colour_correction_gb && !s.colour_correction_gba, "boots with the picture tinted");
-    assert_eq!(s.shader_gba, Shader::Grid);
+    assert_eq!(s.shader_gba, Shader::Sharp);
     assert_eq!(s.shader_gb, Shader::Simpletex);
 }
 
@@ -211,7 +211,7 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             ff_sound: false,
             colour_correction_gb: false,
             colour_correction_gba: false,
-            shader_gba: Shader::Grid,
+            shader_gba: Shader::Sharp,
             shader_gb: Shader::Simpletex,
             shader_nes: Shader::Off,
             shader_snes: Shader::Off,
@@ -616,4 +616,31 @@ fn encore_mode_is_on_by_default_and_the_toggle_is_kept() {
     let text = std::fs::read_to_string(&path).unwrap().replace("ra_encore=0\n", "");
     std::fs::write(&path, text).unwrap();
     assert!(read_slot_state(d.path()).ra_encore, "an older file without the key stays on");
+}
+
+#[test]
+fn an_old_states_gba_grid_becomes_sharp_once_and_a_chosen_grid_stays() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Config")).unwrap();
+    let mut s = SlotState::default();
+    s.shader_gba = Shader::Grid;
+    s.shader_gb = Shader::Grid;
+    write_slot_state(d.path(), &s).unwrap();
+    // saved before Sharp, when Grid was only the GBA's default: no shader_rev line
+    let path = d.path().join("Config/slot.state");
+    let old: String = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with("shader_rev="))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(&path, old).unwrap();
+    let s = read_slot_state(d.path());
+    assert_eq!(s.shader_gba, Shader::Sharp);
+    assert_eq!(s.shader_gb, Shader::Grid, "the Game Boy's own choice moved");
+    // chosen again since: kept
+    let mut s = s;
+    s.shader_gba = Shader::Grid;
+    write_slot_state(d.path(), &s).unwrap();
+    assert_eq!(read_slot_state(d.path()).shader_gba, Shader::Grid);
 }

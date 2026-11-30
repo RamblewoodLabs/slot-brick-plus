@@ -134,6 +134,10 @@ impl SlotState {
     }
 }
 
+/// Bumped when a shader default changes in a way an old saved state should follow (2: the GBA's
+/// Grid default became Sharp).
+const SHADER_REV: u32 = 2;
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Shader {
     Off,
@@ -141,13 +145,35 @@ pub enum Shader {
     Grid,
     Dot,
     Simpletex,
+    /// Sharp pixels at any scale: each game pixel stays crisp and square, blended only across
+    /// the one screen pixel where two meet, so a picture that is not a whole-number size (a GBA
+    /// at 4.27x on the Brick) has no uneven rows or columns and no grid.
+    Sharp,
 }
 
 impl Shader {
-    pub const GBA: [Shader; 4] = [Shader::Off, Shader::Lcd3x, Shader::Grid, Shader::Dot];
-    pub const GB: [Shader; 3] = [Shader::Off, Shader::Grid, Shader::Simpletex];
+    pub const GBA: [Shader; 5] = [Shader::Off, Shader::Sharp, Shader::Lcd3x, Shader::Grid, Shader::Dot];
+    pub const GB: [Shader; 4] = [Shader::Off, Shader::Sharp, Shader::Grid, Shader::Simpletex];
     /// A NES or SNES drew on a TV: no LCD to imitate, at most a pixel grid.
-    pub const NES: [Shader; 2] = [Shader::Off, Shader::Grid];
+    pub const NES: [Shader; 3] = [Shader::Off, Shader::Sharp, Shader::Grid];
+    /// Every shader there is, in no particular order.
+    pub const ALL: [Shader; 6] = [
+        Shader::Off,
+        Shader::Lcd3x,
+        Shader::Grid,
+        Shader::Dot,
+        Shader::Simpletex,
+        Shader::Sharp,
+    ];
+
+    /// The shaders a system's family offers, in the order the menus step through them.
+    pub fn choices(family: crate::ShaderFamily) -> &'static [Shader] {
+        match family {
+            crate::ShaderFamily::Gba => &Shader::GBA,
+            crate::ShaderFamily::Gb => &Shader::GB,
+            crate::ShaderFamily::Nes | crate::ShaderFamily::Snes | crate::ShaderFamily::Ps1 => &Shader::NES,
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -156,19 +182,12 @@ impl Shader {
             Shader::Grid => "grid",
             Shader::Dot => "dot",
             Shader::Simpletex => "simpletex",
+            Shader::Sharp => "sharp",
         }
     }
 
     pub fn parse(name: &str) -> Option<Shader> {
-        [
-            Shader::Off,
-            Shader::Lcd3x,
-            Shader::Grid,
-            Shader::Dot,
-            Shader::Simpletex,
-        ]
-        .into_iter()
-        .find(|s| s.name() == name)
+        Shader::ALL.into_iter().find(|s| s.name() == name)
     }
 
     pub fn step(self, choices: &[Shader], right: bool) -> Shader {
@@ -216,7 +235,7 @@ impl Default for SlotState {
             ff_sound: false,
             colour_correction_gb: false,
             colour_correction_gba: false,
-            shader_gba: Shader::Grid,
+            shader_gba: Shader::Sharp,
             shader_gb: Shader::Simpletex,
             shader_nes: Shader::Off,
             shader_snes: Shader::Off,
@@ -320,6 +339,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
         }
     }
     let _ = writeln!(text, "ra_encore={}", s.ra_encore as u8);
+    let _ = writeln!(text, "shader_rev={SHADER_REV}");
     atomic_write(&state_path(root), text.as_bytes())
 }
 
@@ -358,6 +378,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut colour_correction_gb = None;
     let mut colour_correction_gba = None;
     let mut shader_gba = None;
+    let mut shader_rev = 0u32;
     let mut shader_gb = None;
     let mut shader_nes = None;
     let mut shader_snes = None;
@@ -419,6 +440,7 @@ fn parse(text: &str) -> Option<SlotState> {
             "colour_correction_gb" => colour_correction_gb = flag(value),
             "colour_correction_gba" => colour_correction_gba = flag(value),
             "shader_gba" => shader_gba = Shader::parse(value).filter(|s| Shader::GBA.contains(s)),
+            "shader_rev" => shader_rev = value.parse().unwrap_or(0),
             "eject_save" => eject_save = flag(value),
             "autosave_min" => autosave_min = choice(value, &AUTOSAVE_MINS),
             "battery_shutdown" => battery_shutdown = choice(value, &BATTERY_SHUTDOWNS),
@@ -485,7 +507,12 @@ fn parse(text: &str) -> Option<SlotState> {
         colour_correction_gba: colour_correction_gba
             .or(colour_correction)
             .unwrap_or(fallback.colour_correction_gba),
-        shader_gba: shader_gba.unwrap_or(fallback.shader_gba),
+        // Grid was the GBA's default before Sharp: a state saved then carries it without the
+        // player having chosen it, so it becomes Sharp, once.
+        shader_gba: match shader_gba {
+            Some(Shader::Grid) if shader_rev < SHADER_REV => Shader::Sharp,
+            other => other.unwrap_or(fallback.shader_gba),
+        },
         shader_gb: shader_gb.unwrap_or(fallback.shader_gb),
         shader_nes: shader_nes.unwrap_or(fallback.shader_nes),
         shader_snes: shader_snes.unwrap_or(fallback.shader_snes),

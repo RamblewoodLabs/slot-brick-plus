@@ -39,6 +39,16 @@ pub enum Draw {
         turn: f32,
     },
     Game,
+    /// Part of the game picture (`src`, in canvas shares) drawn into a box with its own screen
+    /// effect (`ScreenEffect::mode`): a shader's preview on the pause menu.
+    Peek {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        src: [f32; 4],
+        effect: crate::ScreenEffect,
+    },
     Shot {
         tex: TexId,
     },
@@ -162,7 +172,7 @@ impl Sprites {
                     Some(t) => (x, y, w, h, *t, [1.0, 1.0, 1.0, alpha], turn),
                     None => continue,
                 },
-                Draw::Game | Draw::Shot { .. } => continue,
+                Draw::Game | Draw::Peek { .. } | Draw::Shot { .. } => continue,
             };
             let (cos, sin) = if turn == 0.0 {
                 (1.0, 0.0)

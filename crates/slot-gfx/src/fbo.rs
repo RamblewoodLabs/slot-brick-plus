@@ -126,6 +126,10 @@ impl Compositor {
                     self.sprites.draw(&items[from..i], &self.quad);
                     self.game.draw(&self.quad);
                 }
+                Draw::Peek { x, y, w, h, src, effect } => {
+                    self.sprites.draw(&items[from..i], &self.quad);
+                    self.game.draw_peek(&self.quad, [x, y, w, h], src, effect);
+                }
                 Draw::Shot { tex } => {
                     self.sprites.draw(&items[from..i], &self.quad);
                     if let Some(tex) = self.sprites.source(tex) {

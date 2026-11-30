@@ -428,6 +428,10 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
     };
     let (lw, lh) = (shell.lw, shell.lh);
     let label = match art {
+        // a disc's scan turns cut round as its shelf face is: smooth edges, Slot's own hub
+        Some(px) if cart.platform == Platform::Ps1 && px.len() == (lw * lh * 4) as usize => {
+            crate::disc::disc_print(cart, Some(px), None).rgba
+        }
         Some(px) if px.len() == (lw * lh * 4) as usize => px,
         // a disc with no art of its own turns with Slot's printed disc
         _ if cart.platform == Platform::Ps1 => crate::disc::disc_print(cart, None, None).rgba,
@@ -588,22 +592,37 @@ fn shrink_frames(frames: &mut [TurnFace]) {
         if nw == 0 || nh == 0 {
             continue;
         }
-        f.face.rgba = half_nearest(&f.face.rgba, f.face.w, f.face.h, nw, nh);
+        f.face.rgba = half_box(&f.face.rgba, f.face.w, f.face.h, nw, nh);
         f.face.w = nw;
         f.face.h = nh;
         f.dest_scale = 2;
     }
 }
 
-fn half_nearest(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
+/// Half size by averaging each 2 x 2 block (colour weighted by cover), so edges stay smooth on
+/// the RG280V instead of stepping as every other pixel would.
+fn half_box(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
     let mut out = vec![0u8; (dw * dh * 4) as usize];
     for y in 0..dh {
-        let sy = (y * sh / dh).min(sh - 1);
         for x in 0..dw {
-            let sx = (x * sw / dw).min(sw - 1);
-            let si = ((sy * sw + sx) * 4) as usize;
+            let (mut rgb, mut a, mut n) = ([0u32; 3], 0u32, 0u32);
+            for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let (sx, sy) = ((2 * x + ox).min(sw - 1), (2 * y + oy).min(sh - 1));
+                let si = ((sy * sw + sx) * 4) as usize;
+                let pa = src[si + 3] as u32;
+                for c in 0..3 {
+                    rgb[c] += src[si + c] as u32 * pa;
+                }
+                a += pa;
+                n += 1;
+            }
             let di = ((y * dw + x) * 4) as usize;
-            out[di..di + 4].copy_from_slice(&src[si..si + 4]);
+            if a > 0 {
+                for c in 0..3 {
+                    out[di + c] = (rgb[c] / a) as u8;
+                }
+            }
+            out[di + 3] = (a / n) as u8;
         }
     }
     out

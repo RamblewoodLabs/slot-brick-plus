@@ -57,3 +57,27 @@ fn write_gb_textures() {
         }
     }
 }
+
+/// The Game Boy Advance pak's face as Slot draws it (upstream Slot's `cart.svg`, its mouldings and
+/// lettering, and the open bottom edge seen from a little below) for the GBA model's front, in the
+/// neutral plastic Slot tints per game; and the board a see-through GBA shell shows.
+///     CART3D_GB_TEX=tools/cart3d/textures cargo test -p slot-ui --test cart3d_gb_textures -- --ignored
+#[test]
+#[ignore]
+fn write_gba_textures() {
+    let Ok(out) = std::env::var("CART3D_GB_TEX") else {
+        return;
+    };
+    let out = std::path::PathBuf::from(out);
+    std::fs::create_dir_all(&out).expect("out dir");
+    let d = tempfile::tempdir().expect("tempdir");
+    for s in ["Games/GBA", "Labels", "Saves", "States", "System"] {
+        std::fs::create_dir_all(d.path().join(s)).expect("dirs");
+    }
+    std::fs::write(d.path().join("Games/GBA/plain.gba"), vec![0u8; 0x200]).expect("rom");
+    for cart in scan(d.path()).expect("scan") {
+        save(&drawn_face(&cart, &DMG_SHELL, true), &out.join("gba_front_tint.png"));
+        save(&board_behind(&cart), &out.join("gba_board.png"));
+        save(&cart_face(&cart), &out.join("check_gba_shelf.png"));
+    }
+}

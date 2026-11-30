@@ -13,6 +13,9 @@ const HOLE: f32 = 0.125;
 const HUB: f32 = 0.29;
 const MIRROR: f32 = 0.38;
 const RIM: f32 = 0.985;
+/// Where a scanned disc's print starts: just inside the mirror band, clear of the hub's edge,
+/// which scans show dark.
+const PRINT_FROM: f32 = 0.345;
 
 const SILVER: [u8; 3] = [0xc9, 0xca, 0xce];
 const HUB_GREY: [u8; 3] = [0xe2, 0xe4, 0xe8];
@@ -46,33 +49,61 @@ pub(crate) fn disc_print(cart: &Cart, art: Option<Vec<u8>>, number: Option<usize
     let print = label_colour(&title);
     let mut rgba = vec![0u8; (n * n * 4) as usize];
     let r = n as f32 / 2.0;
+    // Slot's own disc at `d` (a share of the radius): the clear hub, the mirror band, the print.
+    let own = |d: f32| -> ([f32; 3], f32) {
+        let (c, a) = match d {
+            _ if d < HUB => (HUB_GREY, HUB_ALPHA),
+            _ if d < MIRROR => (shade(SILVER, 1.0 - 0.25 * (d - HUB) / (MIRROR - HUB)), 1.0),
+            _ if d > RIM => (shade(print, 0.7), 1.0),
+            _ => (print, 1.0),
+        };
+        (c.map(|v| v as f32), a)
+    };
     for y in 0..n {
         for x in 0..n {
             let o = ((y * n + x) * 4) as usize;
-            // Four samples a pixel, so every edge between the rings is smooth.
+            // The disc's outer edge and its hole are cut by how much of the pixel each covers,
+            // worked out from the distance to the centre: a smooth round edge, never a stair.
+            let dc = ((x as f32 + 0.5 - r).powi(2) + (y as f32 + 0.5 - r).powi(2)).sqrt();
+            let edge = (r - dc + 0.5).clamp(0.0, 1.0) * (dc - HOLE * r + 0.5).clamp(0.0, 1.0);
+            if edge <= 0.0 {
+                continue;
+            }
+            // Colour from 4 x 4 samples where a ring between bands crosses the pixel, so those
+            // are smooth too; one sample elsewhere.
+            let near_ring = [HUB, MIRROR, RIM, PRINT_FROM].iter().any(|b| (dc - b * r).abs() < 1.0);
+            let k = if near_ring { 4 } else { 1 };
             let (mut sum, mut cover) = ([0.0f32; 3], 0.0f32);
-            for (sx, sy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
-                let d = ((x as f32 + sx - r).powi(2) + (y as f32 + sy - r).powi(2)).sqrt() / r;
-                if !(HOLE..=1.0).contains(&d) {
-                    continue;
+            for sy in 0..k {
+                for sx in 0..k {
+                    let (px, py) = (
+                        x as f32 + (sx as f32 + 0.5) / k as f32,
+                        y as f32 + (sy as f32 + 0.5) / k as f32,
+                    );
+                    let d = ((px - r).powi(2) + (py - r).powi(2)).sqrt() / r;
+                    let (colour, alpha) = match &art {
+                        // A scan is the print from PRINT_FROM out. Inside it, where a scan shows
+                        // the clear hub photographed dark and off centre, the disc is Slot's own
+                        // hub and mirror band, so the hole is round and the hub clean.
+                        Some(art) if d >= PRINT_FROM => {
+                            let a = art_at(art, n, px - 0.5, py - 0.5);
+                            ([a[0], a[1], a[2]], a[3] / 255.0)
+                        }
+                        // under a scan the hub is solid, lit as the turning disc's is
+                        Some(_) => (own(d).0, 1.0),
+                        None => own(d),
+                    };
+                    for c in 0..3 {
+                        sum[c] += colour[c] * alpha;
+                    }
+                    cover += alpha;
                 }
-                let (colour, alpha) = match &art {
-                    Some(art) => ([art[o], art[o + 1], art[o + 2]], art[o + 3] as f32 / 255.0),
-                    None if d < HUB => (HUB_GREY, HUB_ALPHA),
-                    None if d < MIRROR => (shade(SILVER, 1.0 - 0.25 * (d - HUB) / (MIRROR - HUB)), 1.0),
-                    None if d > RIM => (shade(print, 0.7), 1.0),
-                    None => (print, 1.0),
-                };
-                for c in 0..3 {
-                    sum[c] += colour[c] as f32 * alpha;
-                }
-                cover += alpha;
             }
             if cover > 0.0 {
                 for c in 0..3 {
-                    rgba[o + c] = (sum[c] / cover).round() as u8;
+                    rgba[o + c] = (sum[c] / cover).round().clamp(0.0, 255.0) as u8;
                 }
-                rgba[o + 3] = (cover / 4.0 * 255.0).round() as u8;
+                rgba[o + 3] = (cover / (k * k) as f32 * edge * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
     }
@@ -159,6 +190,21 @@ fn tag(rgba: &mut [u8], n: u32, (bx, by, bw, bh): (f32, f32, f32, f32)) {
             }
         }
     }
+}
+
+/// A scan's colour at (x, y) in its pixels, bilinear, as f32 RGBA.
+fn art_at(art: &[u8], n: u32, x: f32, y: f32) -> [f32; 4] {
+    let max = (n - 1) as f32;
+    let (x, y) = (x.clamp(0.0, max), y.clamp(0.0, max));
+    let (x0, y0) = (x.floor() as u32, y.floor() as u32);
+    let (x1, y1) = ((x0 + 1).min(n - 1), (y0 + 1).min(n - 1));
+    let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+    let at = |x: u32, y: u32, c: usize| art.get(((y * n + x) * 4) as usize + c).copied().unwrap_or(0) as f32;
+    [0, 1, 2, 3].map(|c| {
+        let top = at(x0, y0, c) * (1.0 - fx) + at(x1, y0, c) * fx;
+        let bot = at(x0, y1, c) * (1.0 - fx) + at(x1, y1, c) * fx;
+        top * (1.0 - fy) + bot * fy
+    })
 }
 
 fn shade(c: [u8; 3], k: f32) -> [u8; 3] {

@@ -319,7 +319,7 @@ fn nes_and_snes_shaders_are_set_from_their_own_pages() {
     open_at(&mut a, QuickRow::NesShader);
     assert_eq!(a.quick_value(QuickRow::NesShader), Some(QuickValue::Off));
     press(&mut a, Btn::Right);
-    assert_eq!(read_slot_state(d.path()).shader_nes, Shader::Grid);
+    assert_eq!(read_slot_state(d.path()).shader_nes, Shader::Sharp);
     assert_eq!(read_slot_state(d.path()).shader_snes, Shader::Off, "the SNES took the NES one");
     open_at(&mut a, QuickRow::SnesShader);
     press(&mut a, Btn::Left);
@@ -328,20 +328,23 @@ fn nes_and_snes_shaders_are_set_from_their_own_pages() {
 }
 
 #[test]
-fn each_platform_keeps_its_own_shader_wraps_and_starts_on_grid_and_simpletex() {
+fn each_platform_keeps_its_own_shader_wraps_and_starts_on_sharp_and_simpletex() {
     let (d, mut a, _) = on_carousel();
     open_at(&mut a, QuickRow::GbaShader);
-    assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Grid));
+    assert_eq!(a.quick_value(QuickRow::GbaShader), Some(QuickValue::Sharp));
     assert_eq!(
         a.quick_value(QuickRow::GbShader),
         Some(QuickValue::Simpletex)
     );
     for (btn, want, shown) in [
+        (Btn::Right, Shader::Lcd3x, QuickValue::Lcd3x),
+        (Btn::Right, Shader::Grid, QuickValue::Grid),
         (Btn::Right, Shader::Dot, QuickValue::Dot),
         (Btn::Right, Shader::Off, QuickValue::Off),
         (Btn::Left, Shader::Dot, QuickValue::Dot),
         (Btn::Left, Shader::Grid, QuickValue::Grid),
         (Btn::Left, Shader::Lcd3x, QuickValue::Lcd3x),
+        (Btn::Left, Shader::Sharp, QuickValue::Sharp),
         (Btn::Left, Shader::Off, QuickValue::Off),
     ] {
         press(&mut a, btn);
