@@ -13,7 +13,8 @@ silhouette.rs). This draws the back the same way, on the bare plastic Slot itsel
 
 Measured on real North American paks (Wikimedia Commons: Nintendo_Game_Boy_Color_Game_Pak_Back.jpg,
 PokemonRedBlueYellowBack.jpg, GBCartridges_Back.jpg). Writes `<shape>_back_<plastic>.png` beside its
-inputs. Run with Pillow and numpy:  python3 tools/cart3d/gb_back.py tools/cart3d/textures
+inputs (every `_bare_` plastic there), and `<shape>_board_back.png`, the board a clear shell shows
+from behind. Run with Pillow and numpy:  python3 tools/cart3d/gb_back.py tools/cart3d/textures
 """
 import os, sys
 import numpy as np
@@ -91,7 +92,12 @@ def back(shape, plastic):
     out = np.concatenate([np.clip(rgb, 0, 255), px[..., 3:]], -1).round().astype(np.uint8)
     Image.fromarray(out, 'RGBA').save(os.path.join(TEX, f'{shape}_back_{plastic}.png'), optimize=True)
 
-for shape, plastics in (('gb', ('tint', 'grey', 'black')), ('gbc', ('tint', 'clear'))):
-    for p in plastics:
-        if os.path.exists(os.path.join(TEX, f'{shape}_bare_{p}.png')):
-            back(shape, p); print(shape, p)
+import glob
+for f in sorted(glob.glob(os.path.join(TEX, '*_bare_*.png'))):
+    shape, p = os.path.basename(f)[:-4].split('_bare_')
+    back(shape, p); print(shape, p)
+# what a clear shell shows from behind: the same board, seen from the other side (mirrored)
+for shape in ('gb', 'gbc'):
+    f = os.path.join(TEX, f'{shape}_board.png')
+    if os.path.exists(f):
+        Image.open(f).transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(TEX, f'{shape}_board_back.png'), optimize=True)

@@ -53,9 +53,14 @@ def upgrade(sc):
 def gb_plastic(plastic):
     """Hero / preview only: the Game Boy models carry Slot's drawn faces in a tintable grey
     (textures/<gb|gbc>_<front|back>_tint.png); this swaps in the same drawing in one plastic
-    ('grey' DMG, 'black' dual-mode, 'clear' GBC-only; the colours of crates/slot-ui shell.rs)
+    ('grey' DMG, 'black' dual-mode, 'clear' GBC-only, or a game's own, as assets/gb_cases.tsv
+    names them; the colours of crates/slot-ui shell.rs)
     and colours the sides to match."""
-    side = {'grey': (0x9a, 0x97, 0x8f), 'black': (0x33, 0x30, 0x31), 'clear': (0x7c, 0x7a, 0x8a)}[plastic]
+    side = {'grey': (0x9a, 0x97, 0x8f), 'black': (0x33, 0x30, 0x31), 'clear': (0x7c, 0x7a, 0x8a),
+            # the special plastics of assets/gb_cases.tsv (shell.rs gb_case_shell)
+            'red': (0xc0, 0x28, 0x2c), 'blue': (0x2b, 0x3a, 0x88), 'yellow': (0xe9, 0xa8, 0x26),
+            'gold': (0xb3, 0x8b, 0x3a), 'silver': (0xa9, 0xaa, 0xa7), 'crystal': (0x86, 0xb9, 0xbf),
+            'kirby-pink': (0xec, 0x94, 0xb4), 'banana': (0xf0, 0xc4, 0x32), 'pink': (0xe9, 0x8f, 0xb0)}[plastic]
     lin = lambda c: (c / 255) / 12.92 if c / 255 <= 0.04045 else ((c / 255 + 0.055) / 1.055) ** 2.4
     for m in bpy.data.materials:
         if not (m.use_nodes and m.name.startswith('tint plastic')):

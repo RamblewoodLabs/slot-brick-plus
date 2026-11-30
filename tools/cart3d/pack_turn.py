@@ -102,6 +102,12 @@ def pack(sys_,quant):
             t[...,0]=np.where(a>0,np.clip(sl/tref*128,0,255),0).astype(np.uint8);t[...,1]=a.astype(np.uint8)
             Image.fromarray(t,'LA').save(f'{dst}/{i:02}-tint.png',optimize=True)
             total+=os.path.getsize(f'{dst}/{i:02}-tint.png')
+        if os.path.exists(f'{src}/{i:02}-board.png'):
+            # the board behind a see-through shell (colour + cover), where the plastic is in front of it
+            bd=rgba8(f'{src}/{i:02}-board.png')[y0:y1,x0:x1].copy()
+            bd[...,3]=np.minimum(bd[...,3],s[...,3]);bd[bd[...,3]==0]=0
+            Image.fromarray(bd,'RGBA').save(f'{dst}/{i:02}-board.png',optimize=True)
+            total+=os.path.getsize(f'{dst}/{i:02}-board.png')
         lines.append('uv = '+', '.join(f'{h:.9g}' for h in H))
         lines.append(f'frame = {x0-ox}, {y0-oy}, {x1-x0}, {y1-y0}')
         total+=os.path.getsize(f'{dst}/{i:02}.png')+os.path.getsize(f'{dst}/{i:02}-map.png')

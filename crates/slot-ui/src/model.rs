@@ -106,6 +106,24 @@ pub(crate) fn plastic_px(plastic: &Shell, light: u8, x: u32, y: u32, h: u32) -> 
     light_px(base, light)
 }
 
+/// Where `board` (colour + cover, what lies behind the plastic) shows through a see-through
+/// `plastic`: filtered by the plastic as the shelf face is (cart.rs `through`), and lit as the
+/// plastic there is (`tint`: light, 128 = a flat face).
+pub(crate) fn show_through(rgba: &mut [u8], tint: &[u8], board: &[u8], plastic: &Shell) {
+    for i in (0..rgba.len().min(tint.len()).min(board.len())).step_by(4) {
+        let cover = board[i + 3] as u32 * tint[i + 3] as u32 / 255;
+        if cover == 0 {
+            continue;
+        }
+        let behind = [board[i], board[i + 1], board[i + 2]];
+        let c = light_px(cart::through(plastic.colour, behind), tint[i]);
+        for k in 0..3 {
+            rgba[i + k] =
+                ((c[k] as u32 * cover + rgba[i + k] as u32 * (255 - cover) + 127) / 255) as u8;
+        }
+    }
+}
+
 /// `base` lit by `light` (128 leaves it as it is).
 fn light_px(base: [u8; 3], light: u8) -> [u8; 3] {
     let s = light as f32 / 128.0;

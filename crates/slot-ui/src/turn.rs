@@ -472,6 +472,19 @@ fn frame(
             &tint,
             &crate::model::Plastic::Flat(plastic),
         );
+        // A see-through shell shows the board and its contacts behind the plastic, as its shelf
+        // face does; an opaque one (grey, black, the coloured Pokémon paks) never does.
+        let clear = matches!(
+            plastic.finish,
+            crate::shell::Finish::Translucent | crate::shell::Finish::Glitter
+        );
+        if let (true, Some(bytes)) = (clear, f.board) {
+            let (board, bw, bh) = decode8(bytes)?;
+            if (bw, bh) != (w, h) {
+                return None;
+            }
+            crate::model::show_through(&mut rgba, &tint, &board, plastic);
+        }
     }
     let m = &f.uv;
     for y in 0..h {

@@ -209,8 +209,11 @@ def _gb(m, rounded):
     # drawn faces sit a hair proud of the shell so its bevel never shows through them; inset 0.1 mm so their
     # edge stays on the shell's flat face, and the drawing's own antialiased rim gives the silhouette
     inner = fillet(_pts(f, _ol), _rl)
-    _drawn('front', inner, [_rev(slot)], 0.03, _gb_tex(shape + '_front_tint.png'), frame, False, 'tint plastic face')
-    _drawn('back', inner, [], -T - 0.03, _gb_tex(shape + '_back_tint.png'), frame, True, 'tint plastic back')
+    fr = _drawn('front', inner, [_rev(slot)], 0.03, _gb_tex(shape + '_front_tint.png'), frame, False, 'tint plastic face')
+    bk = _drawn('back', inner, [], -T - 0.03, _gb_tex(shape + '_back_tint.png'), frame, True, 'tint plastic back')
+    # what a see-through shell shows behind each face (the board and contacts, as Slot draws them):
+    # turn.py renders it as its own pass, which Slot lays on only for clear plastics
+    fr['board'] = _gb_tex(shape + '_board.png'); bk['board'] = _gb_tex(shape + '_board_back.png')
     # the paper itself is the real 42 x 37.3 mm label, centred in Slot's slot (42.5 x 37.9 mm): the hair of
     # recess floor round it is the shell (as on a real pak, whose recess is a touch bigger than its label)
     cx, cy = (lab_mm[0] + lab_mm[2]) / 2, (lab_mm[1] + lab_mm[3]) / 2

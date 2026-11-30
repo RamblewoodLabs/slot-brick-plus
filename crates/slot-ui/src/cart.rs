@@ -174,7 +174,7 @@ pub fn gb_shell_of(cart: &Cart) -> Option<GbShell> {
         Platform::Gb | Platform::Gbc => Some(match cart.shell.map(|c| c.outline) {
             Some(Outline::Notched) => GbShell::Notched,
             Some(Outline::Rounded) => GbShell::Rounded,
-            _ => match slot_store::gb::class(&cart.rom) {
+            _ => match crate::shell::gb_class(cart) {
                 Class::ColourOnly => GbShell::Rounded,
                 Class::Original | Class::DualMode => GbShell::Notched,
             },
@@ -580,6 +580,23 @@ pub fn drawn_face(cart: &Cart, shell: &Shell, moulded: bool) -> CartFace {
     face
 }
 
+/// What lies behind the plastic of `cart`'s shape: the board and its contacts where a see-through
+/// shell shows them (`inside`), clear elsewhere. tools/cart3d lays it under the GB models' faces,
+/// so their turn shows it through a clear shell (and only a clear one) as the shelf face does.
+pub fn board_behind(cart: &Cart) -> CartFace {
+    let s = spec(shape_of(cart));
+    let mut rgba = Vec::with_capacity((s.w * s.h * 4) as usize);
+    for i in 0..s.w * s.h {
+        match inside(&s, i % s.w, i / s.w) {
+            Some(c) => rgba.extend_from_slice(&[c[0], c[1], c[2], 255]),
+            None => rgba.extend_from_slice(&[0, 0, 0, 0]),
+        }
+    }
+    let mut face = CartFace { rgba, w: s.w, h: s.h };
+    clip_to_silhouette(&s, &mut face);
+    face
+}
+
 fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
     for (px, cover) in face.rgba.chunks_exact_mut(4).zip(s.mask) {
         px[3] = ((px[3] as u32 * *cover as u32 + 127) / 255) as u8;
@@ -690,7 +707,7 @@ const BOARD: [u8; 3] = [0x2c, 0x96, 0x52];
 const TRACE: [u8; 3] = [0x5a, 0xb4, 0x74];
 const GOLD: [u8; 3] = [0xe6, 0xb4, 0x46];
 
-fn through(plastic: [u8; 3], behind: [u8; 3]) -> [u8; 3] {
+pub(crate) fn through(plastic: [u8; 3], behind: [u8; 3]) -> [u8; 3] {
     let filter =
         |a: [u8; 3], b: [u8; 3]| [0, 1, 2].map(|c| (a[c] as u32 * b[c] as u32 / 255) as u8);
     lerp(

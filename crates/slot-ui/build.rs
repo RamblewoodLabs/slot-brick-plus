@@ -114,11 +114,14 @@ fn main() {
 /// `assets/carts/<sys>/insert/`: the frames a cart turns through on its way into the slot
 /// (see `docs/cart-shells.md`). Each frame is the shell with the label window clear
 /// (`NN.png`), the light and cover of the label on it (`NN-map.png`, grey + alpha), and
-/// `uv`: the projective map from a frame pixel to the flat label's u, v.
+/// `uv`: the projective map from a frame pixel to the flat label's u, v. A model whose plastic
+/// is recoloured per game has `NN-tint.png`; one that can be moulded in see-through plastic also
+/// has `NN-board.png`, the board and contacts behind the plastic (colour + cover), which only a
+/// clear shell lets show.
 fn turns(dirs: &[std::path::PathBuf]) {
     let mut out = String::from(
         "pub struct TurnFrame {\n    pub x: i32,\n    pub y: i32,\n    pub w: u32,\n    pub h: u32,\n    \
-         pub uv: [f32; 9],\n    pub shell: &'static [u8],\n    pub map: &'static [u8],\n    pub tint: Option<&'static [u8]>,\n}\n\
+         pub uv: [f32; 9],\n    pub shell: &'static [u8],\n    pub map: &'static [u8],\n    pub tint: Option<&'static [u8]>,\n    pub board: Option<&'static [u8]>,\n}\n\
          pub struct Turn {\n    pub dir: &'static str,\n    pub fps: f32,\n    pub flip: bool,\n    \
          pub hold: f32,\n    pub frames: &'static [TurnFrame],\n}\n",
     );
@@ -197,11 +200,19 @@ fn turns(dirs: &[std::path::PathBuf]) {
                     } else {
                         "None".to_string()
                     };
+                    // what shows through a see-through shell: the board and its contacts (colour + cover)
+                    let board = dir.join(format!("insert/{n:02}-board.png"));
+                    let board_expr = if board.is_file() {
+                        println!("cargo:rerun-if-changed={}", board.display());
+                        format!("Some({})", inc("-board"))
+                    } else {
+                        "None".to_string()
+                    };
                     frames.push_str(&format!(
-                        "    TurnFrame {{ x: {}, y: {}, w: {}, h: {}, uv: [{}], shell: {}, map: {}, tint: {} }},\n",
+                        "    TurnFrame {{ x: {}, y: {}, w: {}, h: {}, uv: [{}], shell: {}, map: {}, tint: {}, board: {} }},\n",
                         v[0], v[1], v[2], v[3],
                         uv.take().unwrap_or_else(|| panic!("{name}: frame {n} needs a uv line before it")),
-                        inc(""), inc("-map"), tint_expr
+                        inc(""), inc("-map"), tint_expr, board_expr
                     ));
                     n += 1;
                 }

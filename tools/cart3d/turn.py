@@ -98,6 +98,16 @@ orig={o:list(o.data.materials) for o in parts}
 uvmat=bpy.data.materials.new('UV');uvmat.use_nodes=True; nt=uvmat.node_tree;nt.nodes.clear()
 o=nt.nodes.new('ShaderNodeOutputMaterial');e=nt.nodes.new('ShaderNodeEmission');t=nt.nodes.new('ShaderNodeTexCoord');sep=nt.nodes.new('ShaderNodeSeparateXYZ');comb=nt.nodes.new('ShaderNodeCombineXYZ')
 nt.links.new(t.outputs['UV'],sep.inputs[0]);nt.links.new(sep.outputs['X'],comb.inputs['X']);nt.links.new(sep.outputs['Y'],comb.inputs['Y']);nt.links.new(comb.outputs[0],e.inputs[0]);nt.links.new(e.outputs[0],o.inputs[0]);ho=holdout();tintmat=emission('tint white')
+_boardmats={}
+def boardmat(png):
+ # emits the board texture where it has cover, held out (transparent) elsewhere
+ if png in _boardmats:return _boardmats[png]
+ bm=bpy.data.materials.new('board');bm.use_nodes=True;t_=bm.node_tree;t_.nodes.clear()
+ o_=t_.nodes.new('ShaderNodeOutputMaterial');e_=t_.nodes.new('ShaderNodeEmission');h_=t_.nodes.new('ShaderNodeHoldout');m_=t_.nodes.new('ShaderNodeMixShader')
+ tx=t_.nodes.new('ShaderNodeTexImage');tx.image=bpy.data.images.load(png,check_existing=True);tx.interpolation='Cubic';tx.extension='EXTEND'
+ t_.links.new(tx.outputs['Color'],e_.inputs['Color']);t_.links.new(tx.outputs['Alpha'],m_.inputs['Fac'])
+ t_.links.new(h_.outputs[0],m_.inputs[1]);t_.links.new(e_.outputs[0],m_.inputs[2]);t_.links.new(m_.outputs[0],o_.inputs[0])
+ _boardmats[png]=bm;return bm
 for i in range(NF):
  u=i/(NF-1); smooth=u*u*(3-2*u)
  if name == 'psp':
@@ -147,6 +157,16 @@ for i in range(NF):
  for ob in parts:ob.data.materials.clear();ob.data.materials.append(uvmat if ob in labels else ho)
  sc.view_settings.view_transform='Raw';sc.cycles.use_denoising=False;sc.cycles.samples=16
  sc.render.image_settings.color_depth='16';sc.render.filepath=f'{out}/{i:02}-uv.png';bpy.ops.render.render(write_still=True);sc.render.image_settings.color_depth='8'
+ boards=[ob for ob in parts if ob.get('board')]
+ if boards:
+  # what a see-through shell shows behind its faces (the board and its contacts), colour + cover;
+  # Slot lays it on only for clear plastics, so opaque ones stay solid front and back
+  for ob in parts:
+   ob.data.materials.clear()
+   ob.data.materials.append(boardmat(ob['board']) if ob in boards else ho)
+  sc.view_settings.view_transform='Standard'
+  sc.render.filepath=f'{out}/{i:02}-board.png';bpy.ops.render.render(write_still=True)
+  sc.view_settings.view_transform='Raw'
  if info.get('tint'):
   # where the tinted plastic shows (recoloured per game at run time): white, the rest held out
   for ob in parts:ob.data.materials.clear();ob.data.materials.append(tintmat if any(mm and mm.name.startswith('tint plastic') for mm in orig[ob]) else ho)

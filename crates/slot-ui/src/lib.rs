@@ -52,7 +52,7 @@ pub use board::{
     SLIDE_SHARE, SLIDE_UP, SOCKET_H, SOCKET_U, SOCKET_V, SOCKET_W, TURN_PAD,
 };
 pub use cart::{
-    cart_box, cart_cutout_face, cart_face, cart_face_with, cart_shadow, clean_label, drawn_face,
+    board_behind, cart_box, cart_cutout_face, cart_face, cart_face_with, cart_shadow, clean_label, drawn_face,
     famicom_label_panel, fitted_label, fitted_label_rgba, gb_cart_shadow, gb_label_panel,
     gb_shell_of, label_colour, label_panel, label_size, label_tags, label_text, nes_cart_shadow,
     nes_famicom_of, nes_label_panel, seated_box, shown_label, snes_cart_shadow, snes_label_panel,
@@ -104,7 +104,7 @@ pub use rebuild::{rebuild_count_face, rebuild_title_face, RebuildScreen};
 pub use refusal::Refusal;
 pub use shelf::{foot_y, pop_in, pop_out, rest_y, set_shelf_slack, Shelf};
 pub use shell::{
-    famicom_shell, gb_table_shells, gba_shell_for, japan_only,
+    famicom_shell, gb_case, gb_case_shell, gb_cases, gb_cart_shell, gb_class, gb_table_shells, GbCase, gba_shell_for, japan_only,
     lookup_order_is_exact_then_family_then_default, nes_shell_for, released_outside_japan,
     shell_for, shell_presets, snes_pal, table_keys, Finish, Shell, DEFAULT_SHELL, DMG_SHELL,
     DUAL_MODE_SHELL, FAMICOM_NAMES, FAMICOM_SHELLS, GB_CLEAR_SHELL, NES_SHELL, SNES_PAL_SHELL,
