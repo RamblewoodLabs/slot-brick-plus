@@ -11,7 +11,7 @@ snap pause-menu
 press down
 press a      # Save State, and back to the game
 phase Playing
-wait 500
+wait 1700     # past the 1.5 s STATE SAVED toast, so the next snap never catches it
 press menu
 press down
 press down   # Load State
