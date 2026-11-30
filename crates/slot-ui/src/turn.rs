@@ -14,13 +14,18 @@ pub fn of(platform: Platform) -> Option<&'static Turn> {
     turn_by_dir(platform.def().shell?)
 }
 
-/// Cart insert and eject — including the turn before a cart goes in — play this many
-/// times faster than the authored timings. 1.4 is a 40% speed-up: wall-clock durations
-/// are 1/1.4 ≈ 0.714 of what they were.
-pub const CART_ANIM_SPEED: f32 = crate::ANIM_SPEED;
+/// The turn (and a Game & Watch's open) plays this much faster again than the rest of the
+/// cart's trip: 1.2 is 20% faster, so a spinning cart's turn is about 1.57 s, not 1.88 s.
+/// The slide into and out of the slot stays at [`crate::ANIM_SPEED`].
+pub const TURN_SPEED: f32 = 1.2;
+
+/// A cart's turn (before it goes in, and back after it comes out) plays this many times
+/// faster than its authored timing: [`crate::ANIM_SPEED`] and then [`TURN_SPEED`], 1.68×,
+/// so wall-clock it takes about 0.6 of the authored time.
+pub const CART_ANIM_SPEED: f32 = crate::ANIM_SPEED * TURN_SPEED;
 
 fn paced(seconds: f32) -> f32 {
-    crate::paced_s(seconds)
+    seconds / CART_ANIM_SPEED
 }
 
 /// Authored length of a platform's turn, before [`crate::ANIM_SPEED`].
@@ -334,7 +339,7 @@ pub const GW_FRAMES: usize = 18;
 /// How the strip was authored: 18 frames at 30 fps (0.6 s).
 pub const GW_FPS: f32 = 30.0;
 /// Played eased over this long, then held open, so a Game & Watch takes about as long as
-/// every other shelf's cart turn (about 1.9 s at `CART_ANIM_SPEED`) before it goes in.
+/// every other shelf's cart turn (about 1.6 s at `CART_ANIM_SPEED`) before it goes in.
 pub const GW_OPEN_S: f32 = 2.13;
 pub const GW_HOLD_S: f32 = 0.5;
 pub const GW_OPEN_DIR: &str = "open";
@@ -910,7 +915,7 @@ mod tests {
         for p in Platform::ALL {
             let Some(turn) = of(p) else { continue };
             // Every shelf's cart takes about as long to turn, the UMD's spin and two turns
-            // included: 2.4-3.0 s authored, played at CART_ANIM_SPEED (~1.7-2.1 s).
+            // included: 2.4-3.0 s authored, played at CART_ANIM_SPEED (~1.4-1.8 s).
             let s = turn.seconds();
             assert!(
                 s > 2.4 / CART_ANIM_SPEED && s < 3.0 / CART_ANIM_SPEED,

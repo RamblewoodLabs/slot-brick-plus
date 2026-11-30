@@ -86,6 +86,16 @@ impl CartTurns {
         self.asked = None;
     }
 
+    /// The compositor the turn textures lived in is gone: nothing it made is reused, and the
+    /// app's frames are built again when next wanted.
+    pub fn forget(&mut self, app: &mut App) {
+        self.free.clear();
+        self.asked = None;
+        self.none = None;
+        app.forget_turn();
+        while self.built.try_recv().is_ok() {}
+    }
+
     fn place(
         &mut self,
         app: &mut App,

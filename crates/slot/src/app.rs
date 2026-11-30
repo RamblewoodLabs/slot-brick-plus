@@ -51,6 +51,13 @@ pub const EJECT_S: f32 = SEATED_AT;
 
 const EJECT_HOLD_S: f32 = slot_ui::paced_s(0.35);
 
+/// The most one update moves a cart going in or coming out. A frame that took longer (the
+/// core opening, a save state being written, the turn's frames arriving, the screen coming
+/// back after an emulator) then costs the animation a frame instead of skipping the rest of
+/// the turn or the slide: every step of it is drawn. 1/30 s is two frames at 60 Hz, so a
+/// steady 30 fps still plays at full speed.
+pub const MAX_CART_STEP_S: f32 = 1.0 / 30.0;
+
 const POWER_ON_S: f32 = slot_ui::paced_s(0.22);
 
 const POWER_OFF_S: f32 = slot_ui::paced_s(0.16);
@@ -3744,6 +3751,7 @@ impl App {
             Phase::Ejecting { cart, .. } => self.turn_seconds_of(cart),
             _ => 0.0,
         };
+        let step = dt.clamp(0.0, MAX_CART_STEP_S);
         let next = match &mut self.phase {
             Phase::Shelf => {
                 let shelf = &mut self.shelves[at].1;
@@ -3759,7 +3767,7 @@ impl App {
                 ..
             } => {
                 let was = *t;
-                *t += dt;
+                *t += step;
                 let at = SEATED_AT - Sfx::Insert.lead();
                 touched = !*resumed && was < at && *t >= at;
                 (*t >= INSERT_S && *core_ready).then(|| Phase::Playing {
@@ -3769,7 +3777,7 @@ impl App {
             Phase::Ejecting { t, .. } => {
                 if self.screen <= 0.0 {
                     let was = *t;
-                    *t += dt;
+                    *t += step;
                     touched = was < 0.0 && *t >= 0.0;
                 }
                 (*t >= EJECT_S + eject_turn).then_some(Phase::Shelf)
@@ -4280,6 +4288,12 @@ impl App {
     /// Hands over a cart's turn frames; the textures they replace come back to be reused.
     pub fn set_turn(&mut self, turn: TurnTex) -> Option<TurnTex> {
         self.turn.replace(turn)
+    }
+
+    /// Drops the turn frames, whose textures belonged to a compositor that is gone (the
+    /// RG280V closes its screen while an emulator runs); they are built again when wanted.
+    pub fn forget_turn(&mut self) {
+        self.turn = None;
     }
 
     /// The frame to draw in the cart's place, and (for a cart that goes in turned over)

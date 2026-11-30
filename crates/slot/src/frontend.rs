@@ -945,6 +945,9 @@ impl Frontend {
 
     #[cfg(feature = "rg280v")]
     pub fn finish_external_launch(&mut self) {
+        // The emulator ran for minutes; that is not time the eject should skip.
+        self.last = Instant::now();
+        self.cart_turns.forget(self.session.app_mut());
         self.session.finish_external_launch();
     }
 
