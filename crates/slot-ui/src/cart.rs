@@ -472,7 +472,7 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     if cart.platform == Platform::Ps1 {
         return crate::disc::disc_face(cart, art, None);
     }
-    if crate::model::of(cart).is_some() {
+    if face_from_model(cart) {
         return model_face(cart, art).unwrap_or(CartFace {
             rgba: vec![0, 0, 0, 0],
             w: 1,
@@ -500,6 +500,15 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     face
 }
 
+/// Whether a cart's face (shelf, seated, label framing) is drawn from its Blender model. The Game
+/// Boy and Game Boy Color paks are not: their faces are Slot's own drawing (`gb_cart.svg`,
+/// `gbc_cart.svg`, their `_detail.svg` mouldings and `lettering_gb*.png`), as upstream Slot draws
+/// them. Their models (`assets/carts/model-gb*`) carry that same drawing on the front and only
+/// give the turn its sides and back.
+fn face_from_model(cart: &Cart) -> bool {
+    !matches!(shape_of(cart), Shape::Gb(_)) && crate::model::of(cart).is_some()
+}
+
 /// The cart drawn from its Blender model (`model.rs`): the model's light and mouldings on the
 /// colours the flat drawing would give it, cut to the same silhouette.
 fn model_face(cart: &Cart, art: Option<Vec<u8>>) -> Option<CartFace> {
@@ -523,7 +532,7 @@ pub fn cart_cutout_face(cart: &Cart) -> (CartFace, (u32, u32, u32, u32)) {
     if let Some(cut) = crate::shell_png::cutout(cart) {
         return cut;
     }
-    if cart.platform != Platform::Ps1 {
+    if cart.platform != Platform::Ps1 && face_from_model(cart) {
         if let Some(model) = crate::model::of(cart) {
             let s = spec(shape_of(cart));
             let paint = shell_face(&s, &shell_for(cart));
@@ -548,6 +557,27 @@ pub fn cart_cutout_face(cart: &Cart) -> (CartFace, (u32, u32, u32, u32)) {
         }
     }
     (face, (lx, ly, lw, lh))
+}
+
+/// Slot's own drawing of a cart's face in `shell`'s plastic, with its label slot left clear:
+/// `moulded` adds the mouldings, lettering and label recess, without them it is the bare plastic.
+/// tools/cart3d lays these on the Game Boy models' front and under their back
+/// (`tests/cart3d_gb_textures.rs`), so the turn shows the same face the shelf does.
+pub fn drawn_face(cart: &Cart, shell: &Shell, moulded: bool) -> CartFace {
+    let s = spec(shape_of(cart));
+    let mut face = shell_face(&s, shell);
+    if moulded {
+        mould_detail(&s, &mut face);
+        recess_label(&s, &mut face, shell);
+        let (lx, ly, lw, lh) = s.label;
+        for y in ly..(ly + lh).min(face.h) {
+            for x in lx..(lx + lw).min(face.w) {
+                face.rgba[((y * face.w + x) * 4 + 3) as usize] = 0;
+            }
+        }
+    }
+    clip_to_silhouette(&s, &mut face);
+    face
 }
 
 fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {

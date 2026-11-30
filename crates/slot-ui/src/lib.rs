@@ -52,7 +52,7 @@ pub use board::{
     SLIDE_SHARE, SLIDE_UP, SOCKET_H, SOCKET_U, SOCKET_V, SOCKET_W, TURN_PAD,
 };
 pub use cart::{
-    cart_box, cart_cutout_face, cart_face, cart_face_with, cart_shadow, clean_label,
+    cart_box, cart_cutout_face, cart_face, cart_face_with, cart_shadow, clean_label, drawn_face,
     famicom_label_panel, fitted_label, fitted_label_rgba, gb_cart_shadow, gb_label_panel,
     gb_shell_of, label_colour, label_panel, label_size, label_tags, label_text, nes_cart_shadow,
     nes_famicom_of, nes_label_panel, seated_box, shown_label, snes_cart_shadow, snes_label_panel,
