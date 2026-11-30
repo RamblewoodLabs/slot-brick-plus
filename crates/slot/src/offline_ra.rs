@@ -1245,6 +1245,70 @@ fn set_cached_hash(root: &Path, hash: &str) -> bool {
     set_json(root, &key).is_file()
 }
 
+/// Attach a cart's folder and stem to a set already saved by hash, so
+/// `cached_places` can see it. Playing a game online stores the set through
+/// `exchange` with an empty place, which left no `where=` line; a later cache
+/// pass then treated those sets as still missing, counted them as freshly
+/// cached, and started again.
+fn record_place(root: &Path, hash: &str, place: &str) {
+    let key = hash.to_ascii_lowercase();
+    if place.is_empty() || !key_ok(&key) {
+        return;
+    }
+    let path = set_list(root, &key);
+    let mut text = read_bytes(&path)
+        .and_then(|b| String::from_utf8(b).ok())
+        .unwrap_or_default();
+    let line = format!("where={place}");
+    if text.lines().any(|l| l == line) {
+        return;
+    }
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&line);
+    text.push('\n');
+    let _ = save_bytes(&path, text.as_bytes());
+}
+
+/// If this hash is already on the card, tie it to `place` and return true.
+fn adopt_cached_set(root: &Path, hash: &str, place: &str) -> bool {
+    if !set_cached_hash(root, hash) {
+        return false;
+    }
+    record_place(root, hash, place);
+    true
+}
+
+/// Toast text for newly downloaded sets only. Already-on-card hits must not
+/// produce a toast: that is what made the "Cached N achievement sets" line
+/// repeat after a pass that only rediscovered sets saved while playing.
+fn cache_toast(cached: usize) -> Option<String> {
+    if cached == 0 {
+        None
+    } else if cached == 1 {
+        Some("Cached 1 achievement set".into())
+    } else {
+        Some(format!("Cached {cached} achievement sets"))
+    }
+}
+
+/// Status line after a cache pass, including sets that were already on the card.
+pub fn cache_done_status(cached: usize, missed: usize, failed: usize, already: usize) -> String {
+    match (cached, already, missed, failed) {
+        (0, 1, 0, 0) => "1 set was already on the card".into(),
+        (0, already, 0, 0) if already > 0 => {
+            format!("{already} sets were already on the card")
+        }
+        (cached, 0, missed, failed) => {
+            format!("Cached {cached} sets, {missed} had none, {failed} failed")
+        }
+        (cached, already, missed, failed) => format!(
+            "Cached {cached} sets, {already} already on the card, {missed} had none, {failed} failed"
+        ),
+    }
+}
+
 /// One game on a system that can be cached.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CacheGame {
@@ -1299,7 +1363,12 @@ pub fn cache_catalog_from(carts: &[Cart], root: &Path) -> CacheCatalog {
     }
     by_platform.sort_by_key(|(p, _)| Platform::ALL.iter().position(|x| *x == *p).unwrap_or(99));
     for (_, games) in &mut by_platform {
-        games.sort_by(|a, b| a.title.to_ascii_lowercase().cmp(&b.title.to_ascii_lowercase()).then(a.key.stem.cmp(&b.key.stem)));
+        games.sort_by(|a, b| {
+            a.title
+                .to_ascii_lowercase()
+                .cmp(&b.title.to_ascii_lowercase())
+                .then(a.key.stem.cmp(&b.key.stem))
+        });
     }
     let systems = by_platform
         .into_iter()
@@ -1475,7 +1544,11 @@ pub fn save_pick(root: &Path, systems: &[CacheSystem], selected: &HashSet<CacheK
     let mut text = String::from("# Last Cache achievement sets selection. A star in the second column means every game on that system.\n");
     for sys in systems {
         let n = sys.games.len();
-        let count = sys.games.iter().filter(|g| selected.contains(&g.key)).count();
+        let count = sys
+            .games
+            .iter()
+            .filter(|g| selected.contains(&g.key))
+            .count();
         if count == 0 {
             continue;
         }
@@ -1518,7 +1591,6 @@ pub fn carts_for_keys(carts: &[Cart], keys: &[CacheKey]) -> Vec<Cart> {
     out
 }
 
-
 fn cache_gate() -> &'static Mutex<Gate> {
     static GATE: OnceLock<Mutex<Gate>> = OnceLock::new();
     GATE.get_or_init(|| {
@@ -1534,27 +1606,32 @@ fn cache_line() -> &'static Mutex<Option<String>> {
     LINE.get_or_init(|| Mutex::new(None))
 }
 
-fn cache_result() -> &'static Mutex<Option<(usize, usize, usize)>> {
-    static RESULT: OnceLock<Mutex<Option<(usize, usize, usize)>>> = OnceLock::new();
+fn cache_result() -> &'static Mutex<Option<(usize, usize, usize, usize)>> {
+    static RESULT: OnceLock<Mutex<Option<(usize, usize, usize, usize)>>> = OnceLock::new();
     RESULT.get_or_init(|| Mutex::new(None))
 }
 
 /// Counts from the cache pass that just finished, if any, then clears them.
-pub fn take_cache_result() -> Option<(usize, usize, usize)> {
-    cache_result().lock().unwrap_or_else(|e| e.into_inner()).take()
+pub fn take_cache_result() -> Option<(usize, usize, usize, usize)> {
+    cache_result()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
 }
 /// Test-only: pretend a cache pass is running (or has just finished).
 #[cfg(test)]
 pub fn test_set_cache_state(
     line: Option<&str>,
     running: bool,
-    result: Option<(usize, usize, usize)>,
+    result: Option<(usize, usize, usize, usize)>,
 ) {
-    cache_gate().lock().unwrap_or_else(|e| e.into_inner()).running = running;
+    cache_gate()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .running = running;
     *cache_line().lock().unwrap_or_else(|e| e.into_inner()) = line.map(str::to_string);
     *cache_result().lock().unwrap_or_else(|e| e.into_inner()) = result;
 }
-
 
 /// Latest "Caching 3/12: Sonic" line, only while a cache pass is actually running.
 /// A cancelled or finished pass does not leave a stale line on the screen.
@@ -1669,6 +1746,7 @@ pub enum CacheEvent {
         cached: usize,
         missed: usize,
         failed: usize,
+        already: usize,
     },
 }
 
@@ -1705,6 +1783,7 @@ impl CacheRun {
                 cached: 0,
                 missed: 0,
                 failed: 0,
+                already: 0,
             });
             return Self { cancel, rx };
         }
@@ -1741,6 +1820,7 @@ impl CacheRun {
                 let mut cached = 0;
                 let mut missed = 0;
                 let mut failed = 0;
+                let mut already = 0;
                 for (done, cart) in targets.into_iter().enumerate() {
                     if flag.load(std::sync::atomic::Ordering::Relaxed) {
                         break;
@@ -1762,12 +1842,12 @@ impl CacheRun {
                         forget_queued(&root, &key);
                         continue;
                     };
-                    if set_cached_hash(&root, &hash) {
-                        cached += 1;
+                    let place = place_of(cart.platform, &cart.stem);
+                    if adopt_cached_set(&root, &hash, &place) {
+                        already += 1;
                         forget_queued(&root, &key);
                         continue;
                     }
-                    let place = place_of(cart.platform, &cart.stem);
                     match cache_hash(&root, &user, &token, &hash, &place, post_form) {
                         Ok(true) => {
                             cached += 1;
@@ -1791,15 +1871,11 @@ impl CacheRun {
                     cached,
                     missed,
                     failed,
+                    already,
                 });
                 *cache_result().lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some((cached, missed, failed));
-                if cached > 0 {
-                    let note = if cached == 1 {
-                        "Cached 1 achievement set".into()
-                    } else {
-                        format!("Cached {cached} achievement sets")
-                    };
+                    Some((cached, missed, failed, already));
+                if let Some(note) = cache_toast(cached) {
                     *notes().lock().unwrap_or_else(|e| e.into_inner()) = Some(note);
                 }
             });
@@ -2259,9 +2335,16 @@ mod tests {
         let cat = cache_catalog_from(&carts, root);
         let dirs: Vec<_> = cat.systems.iter().map(|s| s.platform.dir_name()).collect();
         assert_eq!(dirs, ["GB", "SNES"]);
-        let snes = cat.systems.iter().find(|s| s.platform == Platform::Snes).unwrap();
+        let snes = cat
+            .systems
+            .iter()
+            .find(|s| s.platform == Platform::Snes)
+            .unwrap();
         assert_eq!(
-            snes.games.iter().map(|g| g.key.stem.as_str()).collect::<Vec<_>>(),
+            snes.games
+                .iter()
+                .map(|g| g.key.stem.as_str())
+                .collect::<Vec<_>>(),
             ["Mario", "Yoshi"]
         );
         assert!(snes.games[0].cached);
@@ -2283,12 +2366,19 @@ mod tests {
         ];
         let cat = cache_catalog_from(&carts, root);
         let mut selected = HashSet::new();
-        for game in &cat.systems.iter().find(|s| s.platform == Platform::Snes).unwrap().games {
+        for game in &cat
+            .systems
+            .iter()
+            .find(|s| s.platform == Platform::Snes)
+            .unwrap()
+            .games
+        {
             selected.insert(game.key.clone());
         }
         selected.insert(cache_key(Platform::Gb, "Tetris"));
         save_pick(root, &cat.systems, &selected);
-        let text = std::fs::read_to_string(root.join("Config/Achievements/cache-pick.txt")).unwrap();
+        let text =
+            std::fs::read_to_string(root.join("Config/Achievements/cache-pick.txt")).unwrap();
         assert!(text.contains("SNES\t*"), "{text}");
         assert!(text.contains("GB\tTetris"), "{text}");
         assert!(!text.lines().any(|l| l.starts_with("NES\t")), "{text}");
@@ -2313,7 +2403,10 @@ mod tests {
         assert_eq!(format_bytes(2048), "2 KB");
         assert_eq!(format_bytes(1024 * 1024), "1.0 MB");
         assert_eq!(approx_bytes(&[100, 300], 0, None), Some((400, false)));
-        assert_eq!(approx_bytes(&[100, 300], 2, None), Some((400 + 200 * 2, true)));
+        assert_eq!(
+            approx_bytes(&[100, 300], 2, None),
+            Some((400 + 200 * 2, true))
+        );
         assert_eq!(approx_bytes(&[], 3, Some(50)), Some((150, true)));
         assert_eq!(approx_bytes(&[], 3, None), None);
         let carts = vec![test_cart(Platform::Gb, "A"), test_cart(Platform::Gb, "B")];
@@ -2347,4 +2440,73 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_set_saved_while_playing_is_tied_to_its_cart_and_does_not_keep_recaching() {
+        // Playing a game online stores the set with an empty place (no where=
+        // line). Those games are also recently played, so a cache pass kept
+        // rediscovering the same hashes, toasting "Cached N achievement sets",
+        // and starting again — even after a reboot, because the files stayed.
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mut library = Library::default();
+        let mut keys = Vec::new();
+        for i in 0..11 {
+            let stem = format!("Game{i:02}");
+            let hash = format!("{i:032x}");
+            remember_set(root, &hash, set_fixture().as_bytes(), "").unwrap();
+            assert!(
+                set_cached_hash(root, &hash),
+                "the set json is already on the card"
+            );
+            library.get_mut(Platform::Gba, &stem).last_played = i as i64 + 1;
+            keys.push((stem, hash));
+        }
+        library.write(root).unwrap();
+
+        assert!(
+            pending_uncached(root, false),
+            "without where= lines the 11 recently played sets still look missing"
+        );
+        for (stem, _) in &keys {
+            assert!(!cached_places(root).contains(&cache_key(Platform::Gba, stem)));
+        }
+        assert_eq!(
+            cache_toast(11).as_deref(),
+            Some("Cached 11 achievement sets")
+        );
+        assert_eq!(cache_toast(0), None);
+
+        for (stem, hash) in &keys {
+            assert!(adopt_cached_set(root, hash, &place_of(Platform::Gba, stem)));
+        }
+        // A second adopt is idempotent and does not duplicate the place line.
+        assert!(adopt_cached_set(
+            root,
+            &keys[0].1,
+            &place_of(Platform::Gba, &keys[0].0)
+        ));
+        let list = std::fs::read_to_string(set_list(root, &keys[0].1)).unwrap();
+        assert_eq!(list.lines().filter(|l| l.starts_with("where=")).count(), 1);
+
+        assert!(
+            !pending_uncached(root, false),
+            "after the places are recorded a later pass, or a reboot, must not start again"
+        );
+        let cached = cached_places(root);
+        for (stem, _) in &keys {
+            assert!(cached.contains(&cache_key(Platform::Gba, stem)));
+        }
+        let cat = cache_catalog_from(
+            &keys
+                .iter()
+                .map(|(stem, _)| test_cart(Platform::Gba, stem))
+                .collect::<Vec<_>>(),
+            root,
+        );
+        assert!(cat.systems.iter().flat_map(|s| &s.games).all(|g| g.cached));
+        assert_eq!(
+            cache_done_status(0, 0, 0, 11),
+            "11 sets were already on the card"
+        );
+    }
 }
