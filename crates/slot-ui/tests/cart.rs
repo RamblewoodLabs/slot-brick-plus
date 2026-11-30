@@ -128,7 +128,9 @@ fn a_label_that_decodes_is_what_the_face_shows() {
 }
 
 #[test]
-fn a_label_of_the_wrong_aspect_is_cropped_not_squashed() {
+fn a_label_of_the_wrong_aspect_is_shown_whole_not_squashed() {
+    // Labels are never cut: a picture far off the window's shape is shown whole at its own
+    // aspect, the rest of the window filled with the colour round its edge.
     let d = tmp_root();
     write_rom(&d, "Tall.gba", "TALL");
     write_label(&d, "Tall.png", 160, 480, |_, y| match y / 160 {
@@ -137,12 +139,25 @@ fn a_label_of_the_wrong_aspect_is_cropped_not_squashed() {
         _ => [0x00, 0x00, 0xff],
     });
     let face = cart_face(&scan(d.path()).unwrap()[0]);
-    for y in LIP..LABEL_H - LIP {
-        for x in LIP..LABEL_W - LIP {
-            let got = label_pixel(&face, x, y);
-            assert!(lit_like(got, [0xff, 0xff, 0xff]), "at {x},{y}: {got:?}");
-        }
+    let mid = LABEL_W / 2;
+    let third = LABEL_H / 3;
+    for (y, want) in [
+        (third / 2, [0xff, 0x00, 0x00]),
+        (LABEL_H / 2, [0xff, 0xff, 0xff]),
+        (LABEL_H - third / 2, [0x00, 0x00, 0xff]),
+    ] {
+        let got = label_pixel(&face, mid, y);
+        assert!(lit_like(got, want), "at {mid},{y}: {got:?}, want {want:?}");
     }
+    // The white band keeps the picture's 1:3 shape: about LABEL_H / 3 wide, not the window's width.
+    let white = (0..LABEL_W)
+        .filter(|&x| lit_like(label_pixel(&face, x, LABEL_H / 2), [0xff, 0xff, 0xff]))
+        .count() as u32;
+    assert!(
+        white.abs_diff(LABEL_H / 3) <= 6,
+        "the whole picture should be {} px wide, the white band is {white}",
+        LABEL_H / 3
+    );
 }
 
 #[test]
