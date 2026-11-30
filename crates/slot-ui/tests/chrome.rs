@@ -98,7 +98,7 @@ fn quad(d: &Draw) -> Quad {
         Draw::Rect { x, y, w, h, .. }
         | Draw::Tex { x, y, w, h, .. }
         | Draw::Turned { x, y, w, h, .. } => Quad { x, y, w, h },
-        Draw::Game | Draw::Peek { .. } | Draw::Shot { .. } => Quad {
+        Draw::Game | Draw::Peek { .. } | Draw::Glint { .. } | Draw::Shot { .. } => Quad {
             x: 0.0,
             y: 0.0,
             w: OUT_W as f32,
@@ -148,7 +148,7 @@ fn alpha(d: &Draw) -> f32 {
     match *d {
         Draw::Rect { colour, .. } => colour[3],
         Draw::Tex { alpha, .. } | Draw::Turned { alpha, .. } => alpha,
-        Draw::Game | Draw::Peek { .. } | Draw::Shot { .. } => 1.0,
+        Draw::Game | Draw::Peek { .. } | Draw::Glint { .. } | Draw::Shot { .. } => 1.0,
     }
 }
 
@@ -184,6 +184,7 @@ fn chrome_into(c: &Cart, seat: f32, out: &mut Vec<Draw>) {
         dim: 0.5,
         screen: 0.0,
         game: true,
+        glint: None,
         turn: None,
     }
     .draw(out);
@@ -214,6 +215,7 @@ fn a_cart_the_row_had_not_finished_moving_slides_across_as_it_goes_in() {
             dim: 0.0,
             screen: 0.0,
             game: false,
+            glint: None,
             turn: None,
         }
         .draw(&mut out);
@@ -271,6 +273,7 @@ fn draw_powering_on(t: f32, out: &mut Vec<Draw>) {
         dim: 0.0,
         screen: t,
         game: true,
+        glint: None,
         turn: None,
     }
     .draw(out);
@@ -682,6 +685,7 @@ fn the_empty_slot_is_the_same_slot_the_chrome_draws() {
         dim: 0.0,
         screen: 0.0,
         game: false,
+        glint: None,
         turn: None,
     }
     .draw(&mut seated);

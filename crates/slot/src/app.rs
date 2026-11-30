@@ -4843,7 +4843,9 @@ impl App {
         let (rest, scale) = self.shelf().selected_at();
         let (turn, seated) = self.turn_draw(stem);
         let face = seated.or(face);
+        let turned = self.turn_u().filter(|(s, _)| *s == stem).map_or(0.0, |(_, u)| u.min(1.0));
         SlotChrome {
+            glint: self.shelf().find_glint(stem).map(|tint| (tint, turned)),
             turn,
             cart,
             face,

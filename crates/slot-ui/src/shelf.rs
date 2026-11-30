@@ -69,11 +69,22 @@ fn backing(cart: &Cart) -> Backing {
     }
 }
 
+/// The light a see-through cart's plastic lets through (`Draw::Glint`), or none for an opaque
+/// one: read with its shadow shape, once, not per frame.
+fn glint(cart: &Cart) -> Option<[f32; 3]> {
+    if matches!(backing(cart), Backing::Png | Backing::Disc) {
+        return None;
+    }
+    crate::cart::glint_tint(&crate::shell::shell_for(cart))
+}
+
 pub struct Shelf {
     pub carts: Vec<Cart>,
     pub index: usize,
     pub scroll: f32,
     faces: Vec<Option<TexId>>,
+    /// Each see-through cart's light (`glint`).
+    glints: Vec<Option<[f32; 3]>>,
     shadow: Option<TexId>,
     gb_shadow: Option<TexId>,
     gbc_shadow: Option<TexId>,
@@ -100,6 +111,7 @@ impl Shelf {
     pub fn new(carts: Vec<Cart>) -> Self {
         Shelf {
             shells: carts.iter().map(backing).collect(),
+            glints: carts.iter().map(glint).collect(),
             faces: vec![None; carts.len()],
             favorites: vec![false; carts.len()],
             star: None,
@@ -140,6 +152,7 @@ impl Shelf {
     ) {
         let at = keep.and_then(|stem| carts.iter().position(|c| c.stem == stem));
         self.shells = carts.iter().map(backing).collect();
+        self.glints = carts.iter().map(glint).collect();
         self.faces = faces;
         self.faces.resize(carts.len(), None);
         self.favorites = favorites;
@@ -232,6 +245,9 @@ impl Shelf {
         if let Some(s) = self.shells.get_mut(i) {
             *s = backing(cart);
         }
+        if let Some(g) = self.glints.get_mut(i) {
+            *g = glint(cart);
+        }
         self.take_face(i)
     }
 
@@ -260,6 +276,12 @@ impl Shelf {
             }
         }
         out
+    }
+
+    /// The light a see-through cart's plastic lets through, by its name; none if opaque.
+    pub fn find_glint(&self, stem: &str) -> Option<[f32; 3]> {
+        let i = self.carts.iter().position(|c| c.stem == stem)?;
+        self.glints.get(i).copied().flatten()
     }
 
     pub fn find(&self, stem: &str) -> Option<(&Cart, Option<TexId>)> {
@@ -512,6 +534,28 @@ impl Shelf {
                     });
                 }
             }
+            if let (Some(tex), Some(tint)) = (self.face(i), self.glints.get(i).copied().flatten())
+            {
+                // see-through plastic: the light moves over it as it moves under the light
+                out.push(Draw::Tex {
+                    x,
+                    y,
+                    w,
+                    h,
+                    tex,
+                    alpha: alpha * dim,
+                });
+                out.push(Draw::Glint {
+                    x,
+                    y,
+                    w,
+                    h,
+                    tex,
+                    alpha: alpha * dim,
+                    tint,
+                    light: light_at(x + w / 2.0),
+                });
+            } else {
             out.push(match self.face(i) {
                 Some(tex) => Draw::Tex {
                     x,
@@ -537,6 +581,7 @@ impl Shelf {
                     }
                 }
             });
+            }
             // A favorite's star sits on its top right corner, a little over the edge; on a
             // disc, on its rim there.
             // It pops on, and off, about its own centre.
@@ -558,6 +603,12 @@ impl Shelf {
             }
         }
     }
+}
+
+/// Where a cart whose middle is at `x` sits under the shelf's light, for `Draw::Glint`: -1 at
+/// the screen's left edge, 0 in the middle, 1 at its right.
+pub fn light_at(x: f32) -> f32 {
+    (x / OUT_W as f32 * 2.0 - 1.0).clamp(-1.5, 1.5)
 }
 
 /// How long a star takes to pop on, and to go.

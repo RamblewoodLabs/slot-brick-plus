@@ -739,7 +739,6 @@ fn shell_face(s: &Spec, shell: &Shell) -> CartFace {
                 let behind = inside(s, x, y).unwrap_or_else(|| haze(shell.colour));
                 let body = through(shell.colour, behind);
                 let c = lerp(edge, body, (*depth as u32).min(s.rim), s.rim);
-                let c = lerp(c, [0xff; 3], gloss(x, y, s.w, s.h), 255);
                 if shell.finish == Finish::Glitter && fleck(x, y) {
                     lerp(c, [0xff; 3], 100, 255)
                 } else {
@@ -767,6 +766,9 @@ const PASS: u32 = 77;
 /// still deeper than an opaque shell's surface.
 const HAZE: u32 = 16;
 
+/// Where the GBA's board starts, as a share of the face's height (its spec's `board.top`).
+pub(crate) const GBA_BOARD_TOP: f32 = LABEL_Y as f32 / CART_H as f32;
+
 const BOARD: [u8; 3] = [0x2c, 0x96, 0x52];
 const TRACE: [u8; 3] = [0x5a, 0xb4, 0x74];
 const GOLD: [u8; 3] = [0xe6, 0xb4, 0x46];
@@ -790,14 +792,17 @@ pub(crate) fn clear_body(plastic: [u8; 3]) -> [u8; 3] {
     through(plastic, haze(plastic))
 }
 
-/// The gloss on a see-through shell (of 255, towards white): a soft streak of the key light
-/// across its face from upper right to lower left, as clear plastic shows it and opaque does not.
-fn gloss(x: u32, y: u32, w: u32, h: u32) -> u32 {
-    let u = x as f32 / w as f32 * 0.55 + y as f32 / h as f32;
-    let band = |at: f32, wide: f32, k: f32| k * (-((u - at) / wide).powi(2)).exp();
-    (band(0.62, 0.06, 22.0) + band(0.78, 0.025, 12.0)).round() as u32
+/// The colour of the light a see-through `shell` lets through, for `Draw::Glint`: its hue, much
+/// lighter, as light through tinted plastic is (smoke passes a pale, cool grey). None for an
+/// opaque shell, which lets none through.
+pub fn glint_tint(shell: &Shell) -> Option<[f32; 3]> {
+    if !matches!(shell.finish, Finish::Translucent | Finish::Glitter) {
+        return None;
+    }
+    let c = shell.colour.map(|v| v as f32 / 255.0);
+    let top = c.iter().cloned().fold(0.05, f32::max);
+    Some(c.map(|v| 0.35 + 0.65 * (v / top)))
 }
-
 
 fn inside(s: &Spec, x: u32, y: u32) -> Option<[u8; 3]> {
     let b = &s.board;

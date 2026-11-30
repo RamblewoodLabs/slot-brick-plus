@@ -154,6 +154,53 @@ void main() {
 }
 "#;
 
+/// Light on a see-through cart, drawn over its face (`Draw::Glint`). Everything comes from the
+/// face's own outline (its alpha), so it costs one quad and nine taps, and needs no extra map:
+/// light through the thick edge that faces the light, a thin bright rim (the Fresnel edge),
+/// the thin top let through, and a gloss streak, all moving with `u_light`, where the cart sits
+/// under the light (-1 at the screen's left, 1 at its right, or how far it has turned).
+pub const GLINT_FRAG: &str = r#"
+precision mediump float;
+uniform sampler2D u_tex;
+uniform vec2 u_texel;
+uniform vec3 u_tint;
+uniform float u_light;
+uniform float u_alpha;
+varying vec2 v_uv;
+float cover(vec2 d) {
+    return texture2D(u_tex, v_uv + d * u_texel).a;
+}
+void main() {
+    float here = texture2D(u_tex, v_uv).a;
+    if (here < 0.02) {
+        discard;
+    }
+    float l1 = cover(vec2(-2.0, 0.0));
+    float r1 = cover(vec2(2.0, 0.0));
+    float u1 = cover(vec2(0.0, -2.0));
+    float d1 = cover(vec2(0.0, 2.0));
+    float l2 = cover(vec2(-7.0, 0.0));
+    float r2 = cover(vec2(7.0, 0.0));
+    float u2 = cover(vec2(0.0, -7.0));
+    float d2 = cover(vec2(0.0, 7.0));
+    float rim = 1.0 - min(min(l1, r1), min(u1, d1));
+    float thick = 1.0 - min(min(l2, r2), min(u2, d2));
+    vec2 out_dir = vec2(l2 - r2, u2 - d2);
+    float n = length(out_dir);
+    out_dir = n > 0.01 ? out_dir / n : vec2(0.0);
+    vec2 to_light = normalize(vec2(-0.3 - 0.7 * u_light, -1.0));
+    float facing = max(dot(out_dir, to_light), 0.0);
+    float edge = thick * (0.2 + 0.8 * facing);
+    float top = 1.0 - smoothstep(0.0, 0.17, v_uv.y);
+    float s = v_uv.x * 0.55 + v_uv.y - (0.62 + 0.4 * u_light);
+    float gloss = exp(-s * s / 0.005) * 0.42 + exp(-(s - 0.17) * (s - 0.17) / 0.0007) * 0.26;
+    float glow = edge * 0.5 + top * 0.3 * (0.6 + 0.4 * facing + 0.4 * (1.0 - abs(u_light)));
+    vec3 c = mix(u_tint, vec3(1.0), clamp(gloss * 2.0 + rim * 0.6, 0.0, 1.0));
+    float k = clamp(glow + gloss + rim * 0.22, 0.0, 0.8);
+    FRAG_COLOR = vec4(c, k * here * u_alpha);
+}
+"#;
+
 pub const BLIT_VERT: &str = r#"
 attribute vec2 a_pos;
 uniform vec4 u_uv;

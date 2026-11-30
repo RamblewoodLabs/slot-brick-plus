@@ -334,6 +334,7 @@ pub fn fade_from(out: &mut [Draw], from: usize, alpha: f32) {
         match d {
             Draw::Rect { colour, .. } => colour[3] *= alpha,
             Draw::Tex { alpha: a, .. } | Draw::Turned { alpha: a, .. } => *a *= alpha,
+            Draw::Glint { alpha: a, .. } => *a *= alpha,
             Draw::Game | Draw::Peek { .. } | Draw::Shot { .. } => {}
         }
     }

@@ -439,7 +439,7 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
     };
     let mut frames = Vec::with_capacity(turn.frames.len());
     for f in turn.frames {
-        let face = frame(f, &label, lw, lh, shell.backlit, plastic.as_ref())?;
+        let face = frame(f, &label, lw, lh, shell.backlit, plastic.as_ref(), cart.platform == Platform::Gba)?;
         frames.push(TurnFace {
             face,
             x: f.x,
@@ -463,6 +463,7 @@ fn frame(
     lh: u32,
     backlit: bool,
     plastic: Option<&crate::shell::Shell>,
+    lip: bool,
 ) -> Option<CartFace> {
     let (mut rgba, w, h) = decode8(f.shell)?;
     let (map, mw, mh) = decode8(f.map)?;
@@ -493,6 +494,14 @@ fn frame(
                 return None;
             }
             crate::model::show_through(&mut rgba, &tint, &board, plastic);
+        } else if let (true, Some(bytes)) = (lip, f.board) {
+            // An opaque GBA pak still shows its board's edge and contacts in its open bottom
+            // lip, as its shelf face does, so the turn starts from the same picture.
+            let (board, bw, bh) = decode8(bytes)?;
+            if (bw, bh) != (w, h) {
+                return None;
+            }
+            crate::model::show_lip(&mut rgba, w, h, &tint, &board);
         }
     }
     let m = &f.uv;
@@ -803,7 +812,7 @@ mod tests {
             let mut shown = 0;
             for f in turn.frames {
                 let bare = TurnFrame { board: None, ..*f };
-                let draw = |f: &TurnFrame, s| frame(f, &label, shell.lw, shell.lh, shell.backlit, Some(s)).unwrap().rgba;
+                let draw = |f: &TurnFrame, s| frame(f, &label, shell.lw, shell.lh, shell.backlit, Some(s), false).unwrap().rgba;
                 // black plastic: the board never shows, the frame is as if there were none
                 assert_eq!(draw(f, &DUAL_MODE_SHELL), draw(&bare, &DUAL_MODE_SHELL), "{dir}: board through black");
                 // clear plastic: it shows, and only where the board is

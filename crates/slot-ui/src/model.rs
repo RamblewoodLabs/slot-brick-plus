@@ -121,6 +121,38 @@ pub(crate) fn show_through(rgba: &mut [u8], tint: &[u8], board: &[u8], plastic: 
     }
 }
 
+/// The board (colour + cover) in a GBA pak's open bottom lip only: the rows of the board's
+/// own extent from where cart.rs `underside` starts the lip (137 of the face's 141, the board
+/// running from LABEL_Y, 35% down), lit as the plastic there is.
+pub(crate) fn show_lip(rgba: &mut [u8], w: u32, h: u32, tint: &[u8], board: &[u8]) {
+    let n = (w * h * 4) as usize;
+    if rgba.len() < n || tint.len() < n || board.len() < n {
+        return;
+    }
+    let row_has = |y: u32| (0..w).any(|x| board[((y * w + x) * 4 + 3) as usize] > 0);
+    let Some(top) = (0..h).find(|&y| row_has(y)) else {
+        return;
+    };
+    let bottom = (0..h).rev().find(|&y| row_has(y)).unwrap_or(top);
+    let board_top = cart::GBA_BOARD_TOP;
+    let lip = (137.0 / 141.0 - board_top) / (1.0 - board_top);
+    let from = top + ((bottom + 1 - top) as f32 * lip).round() as u32;
+    for y in from..=bottom {
+        for x in 0..w {
+            let i = ((y * w + x) * 4) as usize;
+            let cover = board[i + 3] as u32;
+            if cover == 0 {
+                continue;
+            }
+            let c = light_px([board[i], board[i + 1], board[i + 2]], tint[i].max(96));
+            for k in 0..3 {
+                rgba[i + k] =
+                    ((c[k] as u32 * cover + rgba[i + k] as u32 * (255 - cover) + 127) / 255) as u8;
+            }
+        }
+    }
+}
+
 /// `base` lit by `light` (128 leaves it as it is).
 fn light_px(base: [u8; 3], light: u8) -> [u8; 3] {
     let s = light as f32 / 128.0;
