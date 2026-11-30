@@ -50,6 +50,25 @@ def upgrade(sc):
             b.inputs['Roughness'].default_value = 0.18
 
 
+def gb_plastic(plastic):
+    """Hero / preview only: the Game Boy models carry Slot's drawn faces in a tintable grey
+    (textures/<gb|gbc>_<front|back>_tint.png); this swaps in the same drawing in one plastic
+    ('grey' DMG, 'black' dual-mode, 'clear' GBC-only; the colours of crates/slot-ui shell.rs)
+    and colours the sides to match."""
+    side = {'grey': (0x9a, 0x97, 0x8f), 'black': (0x33, 0x30, 0x31), 'clear': (0x7c, 0x7a, 0x8a)}[plastic]
+    lin = lambda c: (c / 255) / 12.92 if c / 255 <= 0.04045 else ((c / 255 + 0.055) / 1.055) ** 2.4
+    for m in bpy.data.materials:
+        if not (m.use_nodes and m.name.startswith('tint plastic')):
+            continue
+        b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        tex = next((n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'), None)
+        if tex is not None and tex.image is not None and '_tint.png' in tex.image.filepath:
+            tex.image = bpy.data.images.load(tex.image.filepath.replace('_tint.png', '_%s.png' % plastic))
+        else:
+            b.inputs['Base Color'].default_value = (*[lin(c) for c in side], 1)
+        b.inputs['Roughness'].default_value = 0.42 if plastic == 'grey' else 0.34
+
+
 def gbc_smoke(sc):
     """Hero / preview only: typical GBC-only shells are smoky translucent plastic, not DMG grey.
 

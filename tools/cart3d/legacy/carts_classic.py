@@ -79,7 +79,8 @@ def _sticker(M, x0, y0, x1, y1, zb, lines=7, title=True):
     ins = min(w, h) * 0.035; z = zb - 0.115
     me = bpy.data.meshes.new('sticker_print')
     me.from_pydata([(x0 + ins, y0 + ins, z), (x1 - ins, y0 + ins, z), (x1 - ins, y1 - ins, z), (x0 + ins, y1 - ins, z)], [], [(0, 3, 2, 1)])
-    uv = me.uv_layers.new(name='UVMap')
+    while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])   # the curve's own UVs would win
+    uv = me.uv_layers.new(name='UVMap'); me.uv_layers.active = uv; uv.active_render = True
     # seen from behind, +x is the viewer's left
     for li, (u, v) in enumerate(((1, 0), (1, 1), (0, 1), (0, 0))):
         uv.data[li].uv = (u, v)
@@ -166,7 +167,8 @@ def _drawn(name, outline, holes, z, png, frame, mirror, mat_name):
     if mirror:
         for poly in me.polygons: poly.flip()
     (fx0, fy0, fx1, fy1) = frame
-    uv = me.uv_layers.new(name='UVMap')
+    while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])   # the curve's own UVs would win
+    uv = me.uv_layers.new(name='UVMap'); me.uv_layers.active = uv; uv.active_render = True
     for li, l in enumerate(me.loops):
         co = me.vertices[l.vertex_index].co
         u = (co.x - fx0) / (fx1 - fx0); v = (co.y - fy0) / (fy1 - fy0)
@@ -207,13 +209,13 @@ def _gb(m, rounded):
     # drawn faces sit a hair proud of the shell so its bevel never shows through them; inset 0.1 mm so their
     # edge stays on the shell's flat face, and the drawing's own antialiased rim gives the silhouette
     inner = fillet(_pts(f, _ol), _rl)
-    _drawn('front', inner, [_rev(slot)], 0.004, _gb_tex(shape + '_front_tint.png'), frame, False, 'tint plastic face')
-    _drawn('back', inner, [], -T - 0.004, _gb_tex(shape + '_back_tint.png'), frame, True, 'tint plastic back')
+    _drawn('front', inner, [_rev(slot)], 0.03, _gb_tex(shape + '_front_tint.png'), frame, False, 'tint plastic face')
+    _drawn('back', inner, [], -T - 0.03, _gb_tex(shape + '_back_tint.png'), frame, True, 'tint plastic back')
     # the paper itself is the real 42 x 37.3 mm label, centred in Slot's slot (42.5 x 37.9 mm): the hair of
     # recess floor round it is the shell (as on a real pak, whose recess is a touch bigger than its label)
     cx, cy = (lab_mm[0] + lab_mm[2]) / 2, (lab_mm[1] + lab_mm[3]) / 2
     LW, LH = 42.0, 37.3
-    flat('label', rr(cx - LW / 2, cy - LH / 2, cx + LW / 2, cy + LH / 2, 0.0001), 0.002, m.paper)
+    flat('label', rr(cx - LW / 2, cy - LH / 2, cx + LW / 2, cy + LH / 2, 0.0001), 0.015, m.paper)
     return dict(view_tilt=0, size_mm=(57.0, 65.5, T), label_mm=(LW, LH),
                 frame_box=frame, tint=True,
                 notes=('GBC-only Game Pak (rounded top, 9 mm)' if rounded else 'Game Boy Game Pak, notched corner, 7.8 mm') +

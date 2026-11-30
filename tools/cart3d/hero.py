@@ -14,7 +14,7 @@ os.makedirs(out, exist_ok=True)
 sc = carts.reset(); look.rig(sc)
 m = carts.M(); info = carts.CARTS[MODELS[name]](m); look.upgrade(sc)
 if name == 'model-gbc':
-    look.gbc_smoke(sc)
+    look.gb_plastic('clear')   # the GBC-only pak: Slot's drawing of the clear shell
 for o in [o for o in sc.objects if o.get('label')]:
     if label:
         mat = ac.label_material(label); img = mat.node_tree.nodes['Image Texture'].image
