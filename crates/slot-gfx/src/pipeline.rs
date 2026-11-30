@@ -169,12 +169,30 @@ impl GamePass {
 
     fn draw_source(&self, tex: gl::types::GLuint, quad: &Quad, src: [f32; 4]) {
         let (x, y, w, h) = screen_rect(self.power);
+        self.draw_into(tex, quad, [x, y, w, h], src, self.effect);
+    }
+
+    /// The game picture (its part `src`, in canvas shares) drawn into `rect` (screen pixels)
+    /// with `effect`, whatever the screen's own effect is: the pause menu's shader previews.
+    pub fn draw_peek(&self, quad: &Quad, rect: [f32; 4], src: [f32; 4], effect: ScreenEffect) {
+        self.draw_into(self.game, quad, rect, src, effect);
+    }
+
+    fn draw_into(
+        &self,
+        tex: gl::types::GLuint,
+        quad: &Quad,
+        rect: [f32; 4],
+        src: [f32; 4],
+        effect: ScreenEffect,
+    ) {
+        let [x, y, w, h] = rect;
         unsafe {
             gl::UseProgram(self.prog);
             gl::Uniform4f(self.u_rect, x, y, w, h);
             gl::Uniform4f(self.u_uv, src[0], src[1], src[2], src[3]);
             gl::Uniform1f(self.u_bright, screen_brightness(self.power));
-            gl::Uniform1f(self.u_mode, self.effect.mode());
+            gl::Uniform1f(self.u_mode, effect.mode());
             gl::Uniform1f(self.u_paper_size, self.paper_size);
             gl::Uniform2f(self.u_fbo, self.fbo_scale[0], self.fbo_scale[1]);
             gl::Uniform4f(

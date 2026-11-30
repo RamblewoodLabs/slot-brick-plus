@@ -22,6 +22,7 @@ pub enum Toast {
     ShaderGrid,
     ShaderDot,
     ShaderSimpletex,
+    ShaderSharp,
     CardUnwritable,
     PictureFull,
     PictureOriginal,
@@ -29,7 +30,7 @@ pub enum Toast {
 }
 
 impl Toast {
-    const FIXED: [Toast; 17] = [
+    const FIXED: [Toast; 18] = [
         Toast::StateSaved,
         Toast::StateLoaded,
         Toast::NeedsGpsp,
@@ -44,6 +45,7 @@ impl Toast {
         Toast::ShaderGrid,
         Toast::ShaderDot,
         Toast::ShaderSimpletex,
+        Toast::ShaderSharp,
         Toast::CardUnwritable,
         Toast::PictureFull,
         Toast::PictureOriginal,
@@ -90,6 +92,7 @@ impl Toast {
             Toast::ShaderGrid => "Shader: Grid",
             Toast::ShaderDot => "Shader: Dot",
             Toast::ShaderSimpletex => "Shader: Simpletex",
+            Toast::ShaderSharp => "Shader: Sharp",
             Toast::CardUnwritable => "Can't write to SD card",
             Toast::PictureFull => "Screen: 4:3 Full",
             Toast::PictureOriginal => "Screen: 3:2 Original",

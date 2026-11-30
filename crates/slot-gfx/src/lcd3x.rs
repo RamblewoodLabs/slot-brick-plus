@@ -16,6 +16,8 @@ pub enum ScreenEffect {
     Grid,
     Dot,
     Simpletex,
+    /// Sharp bilinear: crisp square pixels at any scale, smoothed only where two meet.
+    Sharp,
 }
 
 impl ScreenEffect {

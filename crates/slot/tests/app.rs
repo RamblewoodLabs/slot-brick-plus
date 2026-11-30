@@ -596,7 +596,7 @@ fn a_cart_in_flight_is_not_also_left_standing_on_the_shelf() {
                     && w <= CART_W as f32 + 0.01
                     && (w / h - CART_W as f32 / CART_H as f32).abs() < 0.05
             }
-            Draw::Game | Draw::Shot { .. } => false,
+            Draw::Game | Draw::Peek { .. } | Draw::Glint { .. } | Draw::Shot { .. } => false,
         })
         .count();
     assert_eq!(
@@ -2196,32 +2196,17 @@ fn the_shader_shortcut_steps_the_seated_carts_shader_both_ways_and_names_it() {
     let (mut s, _motor) = common::session_with_platform(d.path());
     s.app_mut().apply(slot_input::Action::Insert);
     use slot_store::Shader;
+    use slot_ui::Toast;
+    // The GBA starts on Sharp: Off, Sharp, LCD3x, Grid, Dot, round again.
     for (action, want, said) in [
-        (
-            slot_input::Action::ShaderNext,
-            Shader::Dot,
-            slot_ui::Toast::ShaderDot,
-        ),
-        (
-            slot_input::Action::ShaderNext,
-            Shader::Off,
-            slot_ui::Toast::ShaderOff,
-        ),
-        (
-            slot_input::Action::ShaderPrev,
-            Shader::Dot,
-            slot_ui::Toast::ShaderDot,
-        ),
-        (
-            slot_input::Action::ShaderPrev,
-            Shader::Grid,
-            slot_ui::Toast::ShaderGrid,
-        ),
-        (
-            slot_input::Action::ShaderPrev,
-            Shader::Lcd3x,
-            slot_ui::Toast::ShaderLcd3x,
-        ),
+        (slot_input::Action::ShaderNext, Shader::Lcd3x, Toast::ShaderLcd3x),
+        (slot_input::Action::ShaderNext, Shader::Grid, Toast::ShaderGrid),
+        (slot_input::Action::ShaderNext, Shader::Dot, Toast::ShaderDot),
+        (slot_input::Action::ShaderNext, Shader::Off, Toast::ShaderOff),
+        (slot_input::Action::ShaderPrev, Shader::Dot, Toast::ShaderDot),
+        (slot_input::Action::ShaderPrev, Shader::Grid, Toast::ShaderGrid),
+        (slot_input::Action::ShaderPrev, Shader::Lcd3x, Toast::ShaderLcd3x),
+        (slot_input::Action::ShaderPrev, Shader::Sharp, Toast::ShaderSharp),
     ] {
         s.app_mut().apply(action);
         assert_eq!(

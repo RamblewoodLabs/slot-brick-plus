@@ -102,6 +102,9 @@ pub struct SlotChrome<'a> {
     /// A cart that turns before it goes in, mid-turn: the frame, and where it sits relative
     /// to the shelf face's top-left corner (x, y, w, h in shelf pixels). Drawn in its place.
     pub turn: Option<(TexId, [f32; 4])>,
+    /// A see-through cart's light (`Draw::Glint`): the colour its plastic lets through, and how
+    /// far round it has turned (0 to 1), which swings the light over it as it turns.
+    pub glint: Option<(crate::cart::Glass, f32)>,
 }
 
 impl SlotChrome<'_> {
@@ -185,7 +188,37 @@ impl SlotChrome<'_> {
                 }
             }
         };
+        let (behind, glint) = match (&drawn, self.glint) {
+            (Draw::Tex { x, y, w, h, tex, alpha }, Some((glass, turned))) => (
+                Some(Draw::Glint {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                    tex: *tex,
+                    alpha: *alpha,
+                    tint: glass.behind,
+                    light: 0.0,
+                    behind: true,
+                }),
+                Some(Draw::Glint {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                    tex: *tex,
+                    alpha: *alpha,
+                    tint: glass.light,
+                    light: crate::shelf::light_at(x + w / 2.0)
+                        + 0.9 * (turned * std::f32::consts::TAU).sin(),
+                    behind: false,
+                }),
+            ),
+            _ => (None, None),
+        };
+        out.extend(behind);
         out.push(drawn);
+        out.extend(glint);
 
         if let Some((tex, alpha)) = self.alert {
             let (w, h) = icon_box(ALERT_PX);

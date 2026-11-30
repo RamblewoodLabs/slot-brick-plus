@@ -496,17 +496,19 @@ pub fn cart_face_with(cart: &Cart, art: Option<Vec<u8>>) -> CartFace {
     mould_detail(&s, &mut face);
     recess_label(&s, &mut face, &shell);
     paste_label(&s, &mut face, &label);
+    underside(cart, &s, &mut face, &shell);
     clip_to_silhouette(&s, &mut face);
     face
 }
 
 /// Whether a cart's face (shelf, seated, label framing) is drawn from its Blender model. The Game
-/// Boy and Game Boy Color paks are not: their faces are Slot's own drawing (`gb_cart.svg`,
-/// `gbc_cart.svg`, their `_detail.svg` mouldings and `lettering_gb*.png`), as upstream Slot draws
-/// them. Their models (`assets/carts/model-gb*`) carry that same drawing on the front and only
-/// give the turn its sides and back.
+/// Boy, Game Boy Color and Game Boy Advance paks are not: their faces are Slot's own drawing
+/// (`gb_cart.svg`, `gbc_cart.svg`, `cart.svg`, their `_detail.svg` mouldings and
+/// `lettering_*.png`), as upstream Slot draws them; the GBA's with its open bottom edge seen from
+/// a little below (`underside`). Their models (`assets/carts/model-gb*`) carry that same drawing
+/// on the front and only give the turn its sides and back.
 fn face_from_model(cart: &Cart) -> bool {
-    !matches!(shape_of(cart), Shape::Gb(_)) && crate::model::of(cart).is_some()
+    !matches!(shape_of(cart), Shape::Gb(_) | Shape::Gba) && crate::model::of(cart).is_some()
 }
 
 /// The cart drawn from its Blender model (`model.rs`): the model's light and mouldings on the
@@ -549,6 +551,7 @@ pub fn cart_cutout_face(cart: &Cart) -> (CartFace, (u32, u32, u32, u32)) {
     let mut face = shell_face(&s, &shell);
     mould_detail(&s, &mut face);
     recess_label(&s, &mut face, &shell);
+    underside(cart, &s, &mut face, &shell);
     clip_to_silhouette(&s, &mut face);
     let (lx, ly, lw, lh) = s.label;
     for y in ly..(ly + lh).min(face.h) {
@@ -569,6 +572,7 @@ pub fn drawn_face(cart: &Cart, shell: &Shell, moulded: bool) -> CartFace {
     if moulded {
         mould_detail(&s, &mut face);
         recess_label(&s, &mut face, shell);
+        underside(cart, &s, &mut face, shell);
         let (lx, ly, lw, lh) = s.label;
         for y in ly..(ly + lh).min(face.h) {
             for x in lx..(lx + lw).min(face.w) {
@@ -595,6 +599,55 @@ pub fn board_behind(cart: &Cart) -> CartFace {
     let mut face = CartFace { rgba, w: s.w, h: s.h };
     clip_to_silhouette(&s, &mut face);
     face
+}
+
+/// The GBA pak's open bottom edge, seen from a little below as it stands on the shelf: under the
+/// front's lower edge, catching the light, the underside of the plastic, and in its mouth the
+/// edge of the green board with its gold contacts. It is what gives the flat drawing its tilt.
+/// Only the GBA: a Game Boy's board edge is at its back.
+fn underside(cart: &Cart, s: &Spec, face: &mut CartFace, shell: &Shell) {
+    if !matches!(shape_of(cart), Shape::Gba) {
+        return;
+    }
+    let (w, h) = (s.w, s.h);
+    // cart.svg: the arrow's tip is at 136.6 of 141; the band is the rest, to the bottom edge
+    let top = ((137.0 / 141.0) * h as f32).round() as u32;
+    let band = h.saturating_sub(top).max(1);
+    let shade = |c: [u8; 3], k: f32| c.map(|v| (v as f32 * k).clamp(0.0, 255.0) as u8);
+    let (m0, m1) = ((22.0 / 240.0 * w as f32) as u32, (218.0 / 240.0 * w as f32) as u32);
+    let (p0, p1) = s.board.pins;
+    let pitch = (p1 - p0) / 32.0;
+    for y in top..h {
+        let row = y - top;
+        let t = row as f32 / band as f32;
+        for x in 0..w {
+            let i = ((y * w + x) * 4) as usize;
+            if s.mask[(y * w + x) as usize] == 0 {
+                continue;
+            }
+            let under = [face.rgba[i], face.rgba[i + 1], face.rgba[i + 2]];
+            let fx = x as f32 / w as f32;
+            let c = if row == 0 {
+                // the front's lower edge, rounded over, catches the light
+                lerp(under, [0xff; 3], 90, 255)
+            } else if (m0..m1).contains(&x) {
+                // the mouth: shadow under the lip, then the board's edge and its contacts
+                let edge = x == m0 || x + 1 == m1;
+                let on_pin = (p0..p1).contains(&fx) && ((fx - p0) % pitch) < pitch * 0.62;
+                match row {
+                    _ if edge => shade(shell.colour, 0.3),
+                    1 => shade(BOARD, 0.25),
+                    _ if t < 0.55 => shade(BOARD, 0.55 + 0.25 * t),
+                    _ if on_pin => shade(GOLD, 0.8 + 0.2 * (1.0 - t)),
+                    _ => shade(BOARD, 0.7),
+                }
+            } else {
+                // the underside of the plastic, turned away from the light
+                shade(shell.colour, 0.62 - 0.18 * t)
+            };
+            face.rgba[i..i + 3].copy_from_slice(&c);
+        }
+    }
 }
 
 fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
@@ -676,23 +729,51 @@ pub fn label_tags(stem: &str) -> Vec<String> {
 
 fn shell_face(s: &Spec, shell: &Shell) -> CartFace {
     let mut rgba = Vec::with_capacity((s.w * s.h * 4) as usize);
-    let edge = rim_colour(through(shell.colour, shell.colour));
+    let edge = rim_colour(clear_body(shell.colour));
+    let clear = matches!(shell.finish, Finish::Translucent | Finish::Glitter);
+    let inner = if clear { Inside::of(s) } else { None };
     for (i, depth) in s.depth.iter().enumerate() {
         let (x, y) = (i as u32 % s.w, i as u32 / s.w);
+        let mut a = 255;
         let c = match shell.finish {
             Finish::Solid => shell.colour,
             Finish::Sheen => chrome(shell.colour, y, s.h),
             Finish::Translucent | Finish::Glitter => {
-                let body = through(shell.colour, inside(s, x, y).unwrap_or(shell.colour));
+                // what lies behind the front: the modelled inside where there is one, else the
+                // flat board; the plastic's own back where nothing else is
+                let (behind, cover, ribs) = match &inner {
+                    Some(m) => m.at(i, shell.colour),
+                    None => match inside(s, x, y) {
+                        Some(c) => (c, 1.0, 0.0),
+                        None => (haze(shell.colour), 0.0, 0.0),
+                    },
+                };
+                let body = seen_through(shell.colour, behind);
                 let c = lerp(edge, body, (*depth as u32).min(s.rim), s.rim);
+                // Light from behind the cart comes through where no board stops it: most at
+                // the thin flat front and back, less through the moulded boss and rails, and
+                // hardly any where the walls are seen edge on, round the outline.
+                let wall = (*depth as f32 / s.rim.max(1) as f32).clamp(0.0, 1.0);
+                let wall = 0.2 + 0.8 * wall * wall * (3.0 - 2.0 * wall);
+                let t = SEE * (1.0 - cover) * (1.0 - 0.55 * ribs) * wall;
+                a = (255.0 * (1.0 - t)).round() as u8;
+                // The plastic still scatters back most of the light that falls on it where it
+                // lets the light from behind through: drawn at alpha 1 - t, its colour is that
+                // light over what is left of it.
+                // (as much of it as a colour can hold: past white it keeps its hue)
+                let keep = (1.0 - SCATTER_LOSS * t) / (1.0 - t);
+                let top = c.iter().copied().max().unwrap_or(0).max(1) as f32;
+                let keep = keep.min(255.0 / top);
+                let c = c.map(|v| (v as f32 * keep).round().clamp(0.0, 255.0) as u8);
                 if shell.finish == Finish::Glitter && fleck(x, y) {
+                    a = 255;
                     lerp(c, [0xff; 3], 100, 255)
                 } else {
                     c
                 }
             }
         };
-        rgba.extend_from_slice(&[c[0], c[1], c[2], 255]);
+        rgba.extend_from_slice(&[c[0], c[1], c[2], a]);
     }
     CartFace {
         rgba,
@@ -701,21 +782,151 @@ fn shell_face(s: &Spec, shell: &Shell) -> CartFace {
     }
 }
 
-const SURFACE: u32 = 150;
+/// The most of what lies behind a see-through cart that shows through it (of 1), where it is
+/// thinnest: through its flat front and back, with nothing inside in the way. The rest of the
+/// face's alpha is the plastic itself and what is inside it. Its colour (`Glass::behind`) is
+/// laid on when the cart is drawn, so this is only how much.
+const SEE: f32 = 0.78;
+/// Of what lets light from behind through, how much less light the plastic scatters back.
+const SCATTER_LOSS: f32 = 0.45;
+
+/// `behind` seen through the front of a see-through cart's face: as `through`, but the face
+/// lets more of the inside show (the turn's frames keep `through`'s denser look, lit by the
+/// model instead).
+fn seen_through(plastic: [u8; 3], behind: [u8; 3]) -> [u8; 3] {
+    let pass = plastic.map(|c| (PASS + c as u32 * (255 - PASS) / 255) as u8);
+    let filtered = [0, 1, 2].map(|c| (pass[c] as u32 * behind[c] as u32 / 255) as u8);
+    lerp(filtered, plastic, SEE_SURFACE, 255)
+}
+
+/// How much of a see-through face's colour is its plastic's own surface (of 255).
+const SEE_SURFACE: u32 = 72;
+
+/// What is inside a Game Boy or GBA pak, modelled and rendered in Blender (tools/cart3d
+/// `gb_inside.py`, `inside_post.py`) at the size of the face drawn over it: the board with its
+/// chips, battery, traces and contacts, the screw boss and the rails that hold the board, and
+/// the inside of the back shell, softer the deeper they lie.
+struct Inside {
+    /// RGB: what is there, the moulded plastic grey (recoloured as the cart's); A: how much of
+    /// it is the board and its parts, which let no light through.
+    rgba: Vec<u8>,
+    /// How much is moulded plastic thicker than the walls: the boss, rails and rib.
+    ribs: Vec<u8>,
+}
+
+const INSIDE_GB: &[u8] = include_bytes!("../assets/inside_gb.png");
+const INSIDE_GB_RIBS: &[u8] = include_bytes!("../assets/inside_gb_ribs.png");
+const INSIDE_GBA: &[u8] = include_bytes!("../assets/inside_gba.png");
+const INSIDE_GBA_RIBS: &[u8] = include_bytes!("../assets/inside_gba_ribs.png");
+/// The grey the inside of the back shell renders where it is lit as a flat face is (its RGB
+/// in `inside_*.png`): the plastic's own colour there.
+const INSIDE_LIT: f32 = 232.0;
+/// How much brighter (in %) the board is than rendered lit from the front alone.
+const INSIDE_BOARD_LIFT: u32 = 122;
+
+impl Inside {
+    fn of(s: &Spec) -> Option<&'static Inside> {
+        static GB: std::sync::OnceLock<Option<Inside>> = std::sync::OnceLock::new();
+        static GBA: std::sync::OnceLock<Option<Inside>> = std::sync::OnceLock::new();
+        let load = |png: &[u8], ribs: &[u8], w: u32, h: u32| {
+            let (rgba, rw, rh) = crate::turn::decode8(png)?;
+            let (ribs, bw, bh) = crate::turn::decode8(ribs)?;
+            ((rw, rh) == (w, h) && (bw, bh) == (w, h)).then(|| Inside {
+                rgba,
+                ribs: ribs.chunks_exact(4).map(|p| p[0]).collect(),
+            })
+        };
+        match (s.w, s.h) {
+            (GB_CART_W, GB_CART_H) => GB
+                .get_or_init(|| load(INSIDE_GB, INSIDE_GB_RIBS, s.w, s.h))
+                .as_ref(),
+            (CART_W, CART_H) => GBA
+                .get_or_init(|| load(INSIDE_GBA, INSIDE_GBA_RIBS, s.w, s.h))
+                .as_ref(),
+            _ => None,
+        }
+    }
+
+    /// Pixel `i`: what lies behind the front there (the moulded plastic as `plastic`, lit as
+    /// rendered, lifted by the light it lets in), how much of it is board, and how much thick
+    /// moulding.
+    fn at(&self, i: usize, plastic: [u8; 3]) -> ([u8; 3], f32, f32) {
+        let p = &self.rgba[i * 4..i * 4 + 4];
+        let grey = (p[0] as f32 * 0.3 + p[1] as f32 * 0.59 + p[2] as f32 * 0.11) / INSIDE_LIT;
+        let lit = haze(plastic).map(|c| (c as f32 * grey).round().clamp(0.0, 255.0) as u8);
+        let cover = p[3] as u32;
+        // the board catches the light coming in all round it, through the walls as well
+        let board = [p[0], p[1], p[2]].map(|c| (c as u32 * INSIDE_BOARD_LIFT / 100).min(255) as u8);
+        (
+            lerp(lit, board, cover, 255),
+            cover as f32 / 255.0,
+            self.ribs[i] as f32 / 255.0,
+        )
+    }
+}
+
+/// How much of a see-through shell's colour is its own surface; the rest is what lies behind,
+/// seen through it.
+const SURFACE: u32 = 105;
+/// The least light a see-through plastic passes (of 255): even dark smoke shows the board.
+const PASS: u32 = 77;
+/// The inside of the back shell, seen through the front where no board is: the plastic again,
+/// lifted by this much (of 255) by the light coming in through it all round. Lifted, not
+/// whitened, so a coloured clear plastic keeps its colour, and seen through two walls, so it is
+/// still deeper than an opaque shell's surface.
+const HAZE: u32 = 16;
+
+/// Where the GBA's board starts, as a share of the face's height (its spec's `board.top`).
+pub(crate) const GBA_BOARD_TOP: f32 = LABEL_Y as f32 / CART_H as f32;
 
 const BOARD: [u8; 3] = [0x2c, 0x96, 0x52];
 const TRACE: [u8; 3] = [0x5a, 0xb4, 0x74];
 const GOLD: [u8; 3] = [0xe6, 0xb4, 0x46];
 
+/// `behind` seen through `plastic`: filtered by what the plastic passes (dark smoke still passes
+/// some), under the plastic's own surface colour.
 pub(crate) fn through(plastic: [u8; 3], behind: [u8; 3]) -> [u8; 3] {
-    let filter =
-        |a: [u8; 3], b: [u8; 3]| [0, 1, 2].map(|c| (a[c] as u32 * b[c] as u32 / 255) as u8);
-    lerp(
-        filter(plastic, behind),
-        filter(plastic, plastic),
-        SURFACE,
-        255,
-    )
+    let pass = plastic.map(|c| (PASS + c as u32 * (255 - PASS) / 255) as u8);
+    let filtered = [0, 1, 2].map(|c| (pass[c] as u32 * behind[c] as u32 / 255) as u8);
+    lerp(filtered, plastic, SURFACE, 255)
+}
+
+/// The inside of a see-through shell's back, where no board is in front of it: the plastic
+/// lit by the light it lets in.
+pub(crate) fn haze(plastic: [u8; 3]) -> [u8; 3] {
+    plastic.map(|c| (c as u32 + HAZE).min(255) as u8)
+}
+
+/// A see-through shell where nothing but its own back lies behind the front.
+pub(crate) fn clear_body(plastic: [u8; 3]) -> [u8; 3] {
+    through(plastic, haze(plastic))
+}
+
+/// How a see-through plastic treats the light, for `Draw::Glint`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glass {
+    /// The light that comes out of it, through its edges and top: its hue, much lighter, as
+    /// light through tinted plastic is (smoke passes a pale, cool grey).
+    pub light: [f32; 3],
+    /// What it does to whatever lies behind it, seen through it: what of each colour it passes,
+    /// so dark smoke dims it and purple turns it purple.
+    pub behind: [f32; 3],
+}
+
+/// How a see-through `shell` treats the light; none for an opaque one, which lets none through.
+pub fn glint_tint(shell: &Shell) -> Option<Glass> {
+    if !matches!(shell.finish, Finish::Translucent | Finish::Glitter) {
+        return None;
+    }
+    let c = shell.colour.map(|v| v as f32 / 255.0);
+    let top = c.iter().cloned().fold(0.05, f32::max);
+    // through clear coloured plastic the light keeps most of its strength and takes the
+    // plastic's hue; dark smoke dims it more than a pale one
+    let strength = 0.55 + 0.45 * top;
+    Some(Glass {
+        light: c.map(|v| 0.35 + 0.65 * (v / top)),
+        behind: c.map(|v| (v / top).powf(0.7) * strength),
+    })
 }
 
 fn inside(s: &Spec, x: u32, y: u32) -> Option<[u8; 3]> {
@@ -859,6 +1070,8 @@ fn recess_label(s: &Spec, face: &mut CartFace, shell: &Shell) {
         face.rgba[d] = c[0];
         face.rgba[d + 1] = c[1];
         face.rgba[d + 2] = c[2];
+        // the recess's sloped sides are plastic seen at a slant: denser than the flat face
+        face.rgba[d + 3] = face.rgba[d + 3].max(225);
     };
     for y in y0..y1 {
         for x in x0..x1 {
@@ -892,6 +1105,9 @@ fn paste_label(s: &Spec, face: &mut CartFace, label: &[u8]) {
                     ((label[src + c] as u32 * a + face.rgba[d + c] as u32 * (255 - a) + 127) / 255)
                         as u8;
             }
+            // a paper label: nothing shows through it
+            let under = face.rgba[d + 3] as u32;
+            face.rgba[d + 3] = (a + under * (255 - a) / 255) as u8;
         }
     }
 }

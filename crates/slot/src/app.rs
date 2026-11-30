@@ -85,6 +85,13 @@ const PLAY_HOLD_MS: Millis = 500;
 const SHUTDOWN_SHOW_MS: Millis = slot_ui::paced_ms(250);
 
 const POWER_MENU_PITCH: f32 = 44.0;
+/// The pause menu's shader previews: each box, the space between and round them, and how close
+/// up the game is in them (screen pixels to a game pixel).
+const SHADER_PEEK_W: f32 = 120.0;
+const SHADER_PEEK_H: f32 = 80.0;
+const SHADER_PEEK_GAP: f32 = 8.0;
+const SHADER_PEEK_MARGIN: f32 = 14.0;
+const SHADER_PEEK_ZOOM: f32 = 3.0;
 const POWER_MENU_BAR_INSET: f32 = 4.0;
 const CORE_PICKER_RECEDE: f32 = 0.26;
 
@@ -364,6 +371,10 @@ pub struct App {
     pause_buttons_faces: Vec<(TexId, u32, u32)>,
     /// Pause menu Aspect row, one face per VideoMode::CHOICES.
     aspect_faces: Vec<(TexId, u32, u32)>,
+    /// Pause menu Shader row, one face per Shader::ALL ("SHADER: SHARP"), and each shader's
+    /// name, small, under its preview.
+    shader_faces: Vec<(TexId, u32, u32)>,
+    shader_name_faces: Vec<(TexId, u32, u32)>,
     /// Slot OS: no stock OS to exit to, so holding Power shuts down without asking.
     power_off_only: bool,
     core_picker: Option<CorePicker>,
@@ -675,6 +686,8 @@ impl App {
             pause_buttons: false,
             pause_buttons_faces: Vec::new(),
             aspect_faces: Vec::new(),
+            shader_faces: Vec::new(),
+            shader_name_faces: Vec::new(),
             power_off_only: slot_power::slot_os(),
             core_picker: None,
             disc_picker: None,
@@ -3449,23 +3462,109 @@ impl App {
         if !matches!(self.phase, Phase::Inserting { .. } | Phase::Playing { .. }) {
             return;
         }
-        let (shader, choices) = match self.platform.def().shader {
-            slot_store::ShaderFamily::Gba => (&mut self.state.shader_gba, &Shader::GBA[..]),
-            slot_store::ShaderFamily::Gb => (&mut self.state.shader_gb, &Shader::GB[..]),
-            slot_store::ShaderFamily::Nes => (&mut self.state.shader_nes, &Shader::NES[..]),
-            slot_store::ShaderFamily::Snes => (&mut self.state.shader_snes, &Shader::NES[..]),
-            slot_store::ShaderFamily::Ps1 => (&mut self.state.shader_ps1, &Shader::NES[..]),
-        };
-        *shader = shader.step(choices, right);
-        let said = match *shader {
+        let said = match self.step_shader_quietly(right) {
             Shader::Off => Toast::ShaderOff,
             Shader::Lcd3x => Toast::ShaderLcd3x,
             Shader::Grid => Toast::ShaderGrid,
             Shader::Dot => Toast::ShaderDot,
             Shader::Simpletex => Toast::ShaderSimpletex,
+            Shader::Sharp => Toast::ShaderSharp,
         };
-        self.persist();
         self.hud.toast(said, self.now());
+    }
+
+    /// The previous or next shader for the system being played, kept; the one it is now.
+    fn step_shader_quietly(&mut self, right: bool) -> Shader {
+        let choices = Shader::choices(self.platform.def().shader);
+        let shader = match self.platform.def().shader {
+            slot_store::ShaderFamily::Gba => &mut self.state.shader_gba,
+            slot_store::ShaderFamily::Gb => &mut self.state.shader_gb,
+            slot_store::ShaderFamily::Nes => &mut self.state.shader_nes,
+            slot_store::ShaderFamily::Snes => &mut self.state.shader_snes,
+            slot_store::ShaderFamily::Ps1 => &mut self.state.shader_ps1,
+        };
+        *shader = shader.step(choices, right);
+        let now = *shader;
+        self.persist();
+        now
+    }
+
+    /// The shaders the system being played offers, in the order its menus step through them.
+    pub fn shader_choices(&self) -> &'static [Shader] {
+        Shader::choices(self.platform.def().shader)
+    }
+
+    /// Where the pause menu's shader previews go, one box per `shader_choices` (screen
+    /// pixels: x, y, w, h), while its Shader row is picked; empty otherwise.
+    pub fn shader_preview_boxes(&self) -> Vec<[f32; 4]> {
+        let on_row = self.pause_menu().and_then(|i| PauseChoice::ALL.get(i).copied())
+            == Some(PauseChoice::Shader);
+        if !on_row || self.pause_buttons {
+            return Vec::new();
+        }
+        let n = self.shader_choices().len();
+        let (w, h, gap) = (SHADER_PEEK_W, SHADER_PEEK_H, SHADER_PEEK_GAP);
+        let x = OUT_W as f32 - w - SHADER_PEEK_MARGIN;
+        let top = ((OUT_H as f32 - (h + gap) * n as f32 + gap) / 2.0).round();
+        (0..n).map(|i| [x, top + (h + gap) * i as f32, w, h]).collect()
+    }
+
+    /// The part of the game picture a shader preview shows: the middle of the picture, close
+    /// up (SHADER_PEEK_ZOOM screen pixels to a game pixel), so a shader's grid or dots show.
+    pub fn shader_peek_source(&self) -> [f32; 4] {
+        let [x0, y0, x1, y1] = self.picture_rect();
+        let (cw, ch) = self.platform.canvas();
+        let (sw, sh) = (
+            SHADER_PEEK_W / SHADER_PEEK_ZOOM / cw as f32,
+            SHADER_PEEK_H / SHADER_PEEK_ZOOM / ch as f32,
+        );
+        let (sw, sh) = (sw.min(x1 - x0), sh.min(y1 - y0));
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        [cx - sw / 2.0, cy - sh / 2.0, sw, sh]
+    }
+
+    fn draw_shader_previews(&self, out: &mut Vec<Draw>) {
+        let boxes = self.shader_preview_boxes();
+        let now = self.screen_shader();
+        let src = self.shader_peek_source();
+        for (shader, [x, y, w, h]) in self.shader_choices().iter().copied().zip(boxes) {
+            let picked = shader == now;
+            let b = if picked { 3.0 } else { 1.0 };
+            out.push(Draw::Rect {
+                x: x - b,
+                y: y - b,
+                w: w + 2.0 * b,
+                h: h + 2.0 * b,
+                colour: if picked { slot_ui::edge() } else { [1.0, 1.0, 1.0, 0.25] },
+            });
+            out.push(Draw::Peek {
+                x,
+                y,
+                w,
+                h,
+                src,
+                effect: screen_effect(shader),
+            });
+            let at = Shader::ALL.iter().position(|s| *s == shader).unwrap_or(0);
+            if let Some((tex, fw, fh)) = self.shader_name_faces.get(at).copied() {
+                let (fw, fh) = (fw as f32, fh as f32);
+                out.push(Draw::Rect {
+                    x,
+                    y: y + h - fh,
+                    w,
+                    h: fh,
+                    colour: [0.0, 0.0, 0.0, if picked { 0.7 } else { 0.55 }],
+                });
+                out.push(Draw::Tex {
+                    x: (x + (w - fw) / 2.0).round(),
+                    y: y + h - fh,
+                    w: fw,
+                    h: fh,
+                    tex,
+                    alpha: if picked { 1.0 } else { 0.75 },
+                });
+            }
+        }
     }
 
     fn adjust(&mut self, action: Action) -> bool {
@@ -4688,7 +4787,18 @@ impl App {
                         }
                     }
                 }
+                if let Some(at) = PauseChoice::ALL.iter().position(|c| *c == PauseChoice::Shader) {
+                    let shader = self.screen_shader();
+                    let face = Shader::ALL
+                        .iter()
+                        .position(|s| *s == shader)
+                        .and_then(|i| self.shader_faces.get(i));
+                    if let (Some(face), Some(slot)) = (face, faces.get_mut(at)) {
+                        *slot = *face;
+                    }
+                }
                 draw_menu_screen(&faces, index, out);
+                self.draw_shader_previews(out);
             }
         }
         self.hud.draw(self.now(), out);
@@ -4733,7 +4843,9 @@ impl App {
         let (rest, scale) = self.shelf().selected_at();
         let (turn, seated) = self.turn_draw(stem);
         let face = seated.or(face);
+        let turned = self.turn_u().filter(|(s, _)| *s == stem).map_or(0.0, |(_, u)| u.min(1.0));
         SlotChrome {
+            glint: self.shelf().find_glint(stem).map(|tint| (tint, turned)),
             turn,
             cart,
             face,
@@ -4796,6 +4908,12 @@ impl App {
 
     pub fn set_aspect_faces(&mut self, faces: Vec<(TexId, u32, u32)>) {
         self.aspect_faces = faces;
+    }
+
+    /// The Shader row's faces and the previews' names, each one per Shader::ALL.
+    pub fn set_shader_faces(&mut self, rows: Vec<(TexId, u32, u32)>, names: Vec<(TexId, u32, u32)>) {
+        self.shader_faces = rows;
+        self.shader_name_faces = names;
     }
 
     pub fn set_pause_buttons_faces(&mut self, faces: Vec<(TexId, u32, u32)>) {
@@ -5521,6 +5639,20 @@ impl App {
             Action::GbaDown(Btn::Right) if PauseChoice::ALL[index] == PauseChoice::Picture => {
                 self.cycle_game_aspect(true);
             }
+            Action::GbaDown(Btn::Left) if PauseChoice::ALL[index] == PauseChoice::Shader => {
+                self.step_shader_quietly(false);
+            }
+            Action::GbaDown(Btn::Right) if PauseChoice::ALL[index] == PauseChoice::Shader => {
+                self.step_shader_quietly(true);
+            }
+            // The shoulders step the shader from anywhere on the menu, and go to its row so its
+            // previews show. In the game they stay the game's own (a GBA's L and R).
+            Action::GbaDown(btn @ (Btn::L1 | Btn::R1)) => {
+                if let Some(at) = PauseChoice::ALL.iter().position(|c| *c == PauseChoice::Shader) {
+                    self.pause_menu = Some(at);
+                }
+                self.step_shader_quietly(btn == Btn::R1);
+            }
             Action::GbaDown(Btn::B) | Action::QuickMenu => self.pause_menu = None,
             // The second tap of a double-tap: the switcher, as from the game.
             Action::Polaroids => {
@@ -5536,6 +5668,9 @@ impl App {
                 }
                 PauseChoice::LoadState => self.leave_paused(Self::open_polaroids),
                 PauseChoice::Picture => self.cycle_game_aspect(true),
+                PauseChoice::Shader => {
+                    self.step_shader_quietly(true);
+                }
                 PauseChoice::Reset => {
                     self.pause_menu = None;
                     if let Some(snapshot) = &self.snapshot {
@@ -7266,6 +7401,19 @@ fn shader_value(shader: Shader) -> QuickValue {
         Shader::Grid => QuickValue::Grid,
         Shader::Dot => QuickValue::Dot,
         Shader::Simpletex => QuickValue::Simpletex,
+        Shader::Sharp => QuickValue::Sharp,
+    }
+}
+
+/// The compositor's effect for a shader.
+pub fn screen_effect(shader: Shader) -> slot_gfx::ScreenEffect {
+    match shader {
+        Shader::Off => slot_gfx::ScreenEffect::None,
+        Shader::Lcd3x => slot_gfx::ScreenEffect::Lcd3x,
+        Shader::Grid => slot_gfx::ScreenEffect::Grid,
+        Shader::Dot => slot_gfx::ScreenEffect::Dot,
+        Shader::Simpletex => slot_gfx::ScreenEffect::Simpletex,
+        Shader::Sharp => slot_gfx::ScreenEffect::Sharp,
     }
 }
 

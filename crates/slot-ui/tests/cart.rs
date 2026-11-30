@@ -620,8 +620,18 @@ fn only_the_notched_shell_has_lines_across_its_shoulder() {
     write_gb_rom(&d, "GBC", "Clear.gbc", 0xc0);
     let carts = scan(d.path()).unwrap();
     let steps = |stem: &str| {
-        let cart = carts.iter().find(|c| c.stem == stem).expect("scanned");
-        let face = cart_face(cart);
+        let mut cart = carts.iter().find(|c| c.stem == stem).expect("scanned").clone();
+        if stem == "Clear" {
+            // its own plastic is see-through, and shows the board's edge and the rib that holds
+            // it through the header: lines, but not the shell's; read the moulding on a solid one
+            use slot_store::{Outline, ShellChoice, ShellFinish};
+            cart.shell = Some(ShellChoice {
+                outline: Outline::Auto,
+                colour: [0x80; 3],
+                finish: ShellFinish::Solid,
+            });
+        }
+        let face = cart_face(&cart);
         let lum = |x: u32, y: u32| {
             let p = pixel(&face, x, y);
             p.iter().map(|c| u32::from(*c)).sum::<u32>() / 3
@@ -1014,4 +1024,32 @@ fn an_arcade_label_reads_the_games_title_not_its_short_name() {
     std::fs::write(d.path().join("Games/ARCADE/1941.zip"), b"zip").unwrap();
     let cart = &scan(d.path()).unwrap()[0];
     assert_eq!(label_text(cart), "1941 Counter Attack");
+}
+
+#[test]
+fn a_see_through_pak_lets_what_is_behind_it_through_and_an_opaque_one_does_not() {
+    use slot_store::{Outline, ShellChoice, ShellFinish};
+    let gbc = |colour: [u8; 3], finish| slot_store::Cart {
+        platform: Platform::Gbc,
+        stem: "Shantae (USA)".into(),
+        rom: "missing".into(),
+        label: None,
+        code: String::new(),
+        shell: Some(ShellChoice { outline: Outline::Rounded, colour, finish }),
+        title: String::new(),
+        famicom_label: None,
+    };
+    let alpha = |f: &slot_ui::CartFace, x: u32, y: u32| f.rgba[((y * f.w + x) * 4 + 3) as usize];
+    let clear = cart_face(&gbc([0x5b, 0x3f, 0x8f], ShellFinish::Clear));
+    let solid = cart_face(&gbc([0x33, 0x30, 0x31], ShellFinish::Solid));
+    // the thin top, above the board: the shelf shows through it
+    let (x, y) = (GB_CART_W / 2, GB_CART_H * 4 / 100);
+    assert!(alpha(&clear, x, y) < 140, "clear top alpha {}", alpha(&clear, x, y));
+    assert_eq!(alpha(&solid, x, y), 255, "an opaque pak let the shelf through");
+    // the walls, seen edge on round the outline, are denser than the flat face
+    let edge = (1..GB_CART_W / 2).find(|&x| alpha(&clear, x, GB_CART_H / 2) > 180).unwrap();
+    assert!(edge < 14, "no dense wall at the side ({edge})");
+    // the paper label never does
+    let (lx, ly) = (GB_LABEL_X + GB_LABEL_W / 2, GB_LABEL_Y + GB_LABEL_H / 2);
+    assert_eq!(alpha(&clear, lx, ly), 255, "the label let the shelf through");
 }

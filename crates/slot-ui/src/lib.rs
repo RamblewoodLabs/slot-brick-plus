@@ -94,7 +94,7 @@ pub use plate::{
     LEGEND_Y, TITLE_H, TITLE_W,
 };
 pub use polaroids::{photo_face, PhotoFace, Polaroids, DOT, LEGEND, PHOTO_H, PHOTO_W};
-pub use power_menu::{menu_face, swap_ab_text, PauseChoice, PowerChoice, MENU_PAD};
+pub use power_menu::{menu_face, small_menu_face, swap_ab_text, PauseChoice, PowerChoice, MENU_PAD};
 pub use quick_menu::{
     quick_caret_face, quick_label_face, quick_legend_faces, quick_pitch, quick_value_face,
     quick_value_room, set_brick_pro, QuickMenu, QuickMenuFaces, QuickRow, QuickValue,

@@ -15,6 +15,8 @@ sc = carts.reset(); look.rig(sc)
 m = carts.M(); info = carts.CARTS[MODELS[name]](m); look.upgrade(sc)
 if name == 'model-gbc':
     look.gb_plastic('clear')   # the GBC-only pak: Slot's drawing of the clear shell
+    if os.environ.get('CART3D_SMOKE'):
+        look.gbc_smoke(sc, os.environ['CART3D_SMOKE'])   # real see-through plastic, for comparing
 for o in [o for o in sc.objects if o.get('label')]:
     if label:
         mat = ac.label_material(label); img = mat.node_tree.nodes['Image Texture'].image

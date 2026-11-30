@@ -24,6 +24,14 @@ the NES, Famicom and SNES slots are tall and wide enough for the board. SNES (US
 Famicom) GameBit screws sit on the FRONT bottom corners; the NES, GB, GBC, GBA and N64 screws are on
 the back (checked against ConsoleMods and iFixit teardowns).
 
+`gb_inside.py` (Blender) models what a see-through Game Boy / GBA pak shows inside, at the real size
+behind the face Slot draws: the board with its traces, chips, battery and contacts, the screw boss,
+the rails and the inside of the back shell; `inside_post.py` blurs it by depth and packs it into
+`crates/slot-ui/assets/inside_<gb|gba>.png` (+ `_ribs.png`), which `cart.rs` lays behind the plastic:
+
+    blender -b -P tools/cart3d/gb_inside.py -- gb <renders>/inside/gb 96
+    $CART3D_PY tools/cart3d/inside_post.py <renders>/inside/gb crates/slot-ui/assets/inside_gb
+
 `hero.py` renders 3/4 beauty shots (front and back) for previews. `save_src.py` copies a
 rendered model to `assets-src/carts/<sys>.blend`, textures pointing back here.
 

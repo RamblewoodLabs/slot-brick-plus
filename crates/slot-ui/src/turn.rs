@@ -428,6 +428,10 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
     };
     let (lw, lh) = (shell.lw, shell.lh);
     let label = match art {
+        // a disc's scan turns cut round as its shelf face is: smooth edges, Slot's own hub
+        Some(px) if cart.platform == Platform::Ps1 && px.len() == (lw * lh * 4) as usize => {
+            crate::disc::disc_print(cart, Some(px), None).rgba
+        }
         Some(px) if px.len() == (lw * lh * 4) as usize => px,
         // a disc with no art of its own turns with Slot's printed disc
         _ if cart.platform == Platform::Ps1 => crate::disc::disc_print(cart, None, None).rgba,
@@ -435,13 +439,16 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
     };
     let mut frames = Vec::with_capacity(turn.frames.len());
     for f in turn.frames {
-        let face = frame(f, &label, lw, lh, shell.backlit, plastic.as_ref())?;
+        let face = frame(f, &label, lw, lh, shell.backlit, plastic.as_ref(), cart.platform == Platform::Gba)?;
         frames.push(TurnFace {
             face,
             x: f.x,
             y: f.y,
             dest_scale: 1,
         });
+    }
+    if let Some(plastic) = plastic.as_ref() {
+        see_through_start(cart, plastic, &mut frames);
     }
     shrink_frames(&mut frames);
     let seated = if turn.flip {
@@ -452,6 +459,49 @@ pub fn faces(cart: &Cart, art: Option<Vec<u8>>) -> Option<TurnFaces> {
     Some(TurnFaces { frames, seated })
 }
 
+/// The first frames of the turn of a see-through Game Boy or GBA pak.
+const SEE_FRAMES: usize = 8;
+
+/// A see-through pak's turn starts from its shelf face, through which the shelf behind it and
+/// its inside show (`cart::drawn_face`), and over its first frames turns into the rendered model
+/// (denser, as it is seen more and more at a slant). The label is the frames' own throughout.
+fn see_through_start(cart: &Cart, plastic: &crate::shell::Shell, frames: &mut [TurnFace]) {
+    use crate::shell::Finish;
+    if !matches!(plastic.finish, Finish::Translucent | Finish::Glitter)
+        || !matches!(cart.platform, Platform::Gb | Platform::Gbc | Platform::Gba)
+    {
+        return;
+    }
+    let base = crate::cart::drawn_face(cart, plastic, true);
+    for (i, f) in frames.iter_mut().take(SEE_FRAMES).enumerate() {
+        let k = 1.0 - i as f32 / SEE_FRAMES as f32;
+        let (w, h) = (f.face.w, f.face.h);
+        for y in 0..h {
+            let by = y as i32 + f.y;
+            if by < 0 || by >= base.h as i32 {
+                continue;
+            }
+            for x in 0..w {
+                let bx = x as i32 + f.x;
+                if bx < 0 || bx >= base.w as i32 {
+                    continue;
+                }
+                let o = ((y * w + x) * 4) as usize;
+                let b = ((by as u32 * base.w + bx as u32) * 4) as usize;
+                let (fa, ba) = (f.face.rgba[o + 3] as f32, base.rgba[b + 3] as f32);
+                if fa == 0.0 || ba == 0.0 {
+                    continue;
+                }
+                for c in 0..3 {
+                    let (fc, bc) = (f.face.rgba[o + c] as f32, base.rgba[b + c] as f32);
+                    f.face.rgba[o + c] = (fc + (bc - fc) * k).round() as u8;
+                }
+                f.face.rgba[o + 3] = (fa * (1.0 - k * (1.0 - ba / 255.0))).round() as u8;
+            }
+        }
+    }
+}
+
 fn frame(
     f: &TurnFrame,
     label: &[u8],
@@ -459,6 +509,7 @@ fn frame(
     lh: u32,
     backlit: bool,
     plastic: Option<&crate::shell::Shell>,
+    lip: bool,
 ) -> Option<CartFace> {
     let (mut rgba, w, h) = decode8(f.shell)?;
     let (map, mw, mh) = decode8(f.map)?;
@@ -489,6 +540,14 @@ fn frame(
                 return None;
             }
             crate::model::show_through(&mut rgba, &tint, &board, plastic);
+        } else if let (true, Some(bytes)) = (lip, f.board) {
+            // An opaque GBA pak still shows its board's edge and contacts in its open bottom
+            // lip, as its shelf face does, so the turn starts from the same picture.
+            let (board, bw, bh) = decode8(bytes)?;
+            if (bw, bh) != (w, h) {
+                return None;
+            }
+            crate::model::show_lip(&mut rgba, w, h, &tint, &board);
         }
     }
     let m = &f.uv;
@@ -588,22 +647,37 @@ fn shrink_frames(frames: &mut [TurnFace]) {
         if nw == 0 || nh == 0 {
             continue;
         }
-        f.face.rgba = half_nearest(&f.face.rgba, f.face.w, f.face.h, nw, nh);
+        f.face.rgba = half_box(&f.face.rgba, f.face.w, f.face.h, nw, nh);
         f.face.w = nw;
         f.face.h = nh;
         f.dest_scale = 2;
     }
 }
 
-fn half_nearest(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
+/// Half size by averaging each 2 x 2 block (colour weighted by cover), so edges stay smooth on
+/// the RG280V instead of stepping as every other pixel would.
+fn half_box(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
     let mut out = vec![0u8; (dw * dh * 4) as usize];
     for y in 0..dh {
-        let sy = (y * sh / dh).min(sh - 1);
         for x in 0..dw {
-            let sx = (x * sw / dw).min(sw - 1);
-            let si = ((sy * sw + sx) * 4) as usize;
+            let (mut rgb, mut a, mut n) = ([0u32; 3], 0u32, 0u32);
+            for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let (sx, sy) = ((2 * x + ox).min(sw - 1), (2 * y + oy).min(sh - 1));
+                let si = ((sy * sw + sx) * 4) as usize;
+                let pa = src[si + 3] as u32;
+                for c in 0..3 {
+                    rgb[c] += src[si + c] as u32 * pa;
+                }
+                a += pa;
+                n += 1;
+            }
             let di = ((y * dw + x) * 4) as usize;
-            out[di..di + 4].copy_from_slice(&src[si..si + 4]);
+            if a > 0 {
+                for c in 0..3 {
+                    out[di + c] = (rgb[c] / a) as u8;
+                }
+            }
+            out[di + 3] = (a / n) as u8;
         }
     }
     out
@@ -784,7 +858,7 @@ mod tests {
             let mut shown = 0;
             for f in turn.frames {
                 let bare = TurnFrame { board: None, ..*f };
-                let draw = |f: &TurnFrame, s| frame(f, &label, shell.lw, shell.lh, shell.backlit, Some(s)).unwrap().rgba;
+                let draw = |f: &TurnFrame, s| frame(f, &label, shell.lw, shell.lh, shell.backlit, Some(s), false).unwrap().rgba;
                 // black plastic: the board never shows, the frame is as if there were none
                 assert_eq!(draw(f, &DUAL_MODE_SHELL), draw(&bare, &DUAL_MODE_SHELL), "{dir}: board through black");
                 // clear plastic: it shows, and only where the board is

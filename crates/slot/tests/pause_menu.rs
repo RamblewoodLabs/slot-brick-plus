@@ -330,3 +330,80 @@ fn the_menu_holds_the_core_still_until_resume() {
     assert_eq!(s.app().pause_menu(), None);
     await_speed(&mut s, &mut now, Speed::Normal);
 }
+
+#[test]
+fn the_shader_row_steps_the_systems_shader_and_keeps_it() {
+    use slot_store::{read_slot_state, Shader};
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = app_playing_in(d.path(), "Emerald");
+    assert_eq!(a.screen_shader(), Shader::Sharp, "the GBA does not start on Sharp");
+    assert_eq!(a.shader_choices(), &Shader::GBA[..]);
+    a.apply(Action::QuickMenu);
+    for _ in 0..row(PauseChoice::Shader) {
+        a.apply(Action::GbaDown(Btn::Down));
+    }
+    a.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(a.screen_shader(), Shader::Lcd3x);
+    a.apply(Action::GbaDown(Btn::Left));
+    a.apply(Action::GbaDown(Btn::Left));
+    assert_eq!(a.screen_shader(), Shader::Off);
+    a.apply(Action::GbaDown(Btn::A));
+    assert_eq!(a.screen_shader(), Shader::Sharp, "A did not step it on");
+    assert_eq!(a.pause_menu(), Some(row(PauseChoice::Shader)), "A left the menu");
+    assert_eq!(read_slot_state(d.path()).shader_gba, Shader::Sharp, "it never reached the card");
+    assert!(matches!(a.phase(), Phase::Playing { .. }));
+}
+
+#[test]
+fn the_shoulders_step_the_shader_from_anywhere_on_the_menu_and_go_to_its_row() {
+    use slot_store::Shader;
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = app_playing_in(d.path(), "Emerald");
+    a.apply(Action::QuickMenu);
+    a.apply(Action::GbaDown(Btn::R1));
+    assert_eq!(a.pause_menu(), Some(row(PauseChoice::Shader)));
+    assert_eq!(a.screen_shader(), Shader::Lcd3x);
+    a.apply(Action::GbaDown(Btn::L1));
+    a.apply(Action::GbaDown(Btn::L1));
+    assert_eq!(a.screen_shader(), Shader::Off);
+}
+
+#[test]
+fn the_shader_row_shows_a_preview_of_each_shader_close_up() {
+    use slot_store::Shader;
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = app_playing_in(d.path(), "Emerald");
+    a.apply(Action::QuickMenu);
+    let peeks = |a: &App| {
+        let mut out = Vec::new();
+        a.draw(&mut out);
+        out.into_iter()
+            .filter_map(|d| match d {
+                Draw::Peek { effect, src, w, .. } => Some((effect, src, w)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(peeks(&a).is_empty(), "previews on another row");
+    for _ in 0..row(PauseChoice::Shader) {
+        a.apply(Action::GbaDown(Btn::Down));
+    }
+    let shown = peeks(&a);
+    assert_eq!(
+        shown.iter().map(|(e, _, _)| *e).collect::<Vec<_>>(),
+        Shader::GBA.map(slot::app::screen_effect).to_vec(),
+        "one preview per shader, in the menu's order"
+    );
+    for (_, src, w) in &shown {
+        // close up: a GBA is 240 wide, the preview shows far fewer of its pixels than it is wide
+        let texels = src[2] * slot_gfx::SRC_W as f32;
+        assert!(texels > 0.0 && texels * 2.0 < *w, "not close up: {texels} game pixels in {w}");
+    }
+    let boxes = a.shader_preview_boxes();
+    assert!(boxes.iter().all(|[x, y, w, h]| *x >= 0.0
+        && *y >= 0.0
+        && x + w <= slot_gfx::OUT_W as f32
+        && y + h <= slot_gfx::OUT_H as f32));
+    a.apply(Action::GbaDown(Btn::Down));
+    assert!(peeks(&a).is_empty(), "previews left up off the row");
+}

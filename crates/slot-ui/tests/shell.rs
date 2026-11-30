@@ -346,11 +346,13 @@ fn the_presets_are_the_tables_plastics_each_once() {
     assert_eq!(find("Pokémon Emerald"), gba_shell_for("BPEE"));
 }
 
-/// Board green that shows: the 3D carts' open bottom edge is the board's edge in deep shadow
-/// (about (16, 35, 22)) on every pak, solid or clear, so it does not count.
+/// Board green that shows through the plastic. The GBA's open bottom edge (its last 3% or so,
+/// below the arrow) shows the board's edge on every pak, solid or clear, so it does not count.
 fn greenish(face: &slot_ui::CartFace) -> usize {
+    let above_edge = (face.h as f32 * 0.965) as usize * face.w as usize;
     face.rgba
         .chunks_exact(4)
+        .take(above_edge)
         .filter(|p| {
             p[3] > 0
                 && p[1] > 40
@@ -369,8 +371,10 @@ fn a_clear_gba_cart_shows_its_board_through_the_plastic() {
         0,
         "solid plastic hides the board"
     );
+    // the board sits low and narrow in the pak, mostly behind the label: it shows round it
+    // and under it
     assert!(
-        greenish(&cart_face(&clear)) > 500,
+        greenish(&cart_face(&clear)) > 300,
         "a clear GBA cart shows no board: {} green pixels",
         greenish(&cart_face(&clear))
     );
@@ -419,7 +423,9 @@ fn depth(clear: &slot_ui::CartFace, solid: &slot_ui::CartFace) -> (f32, f32) {
     let lum = |f: &slot_ui::CartFace| {
         let row = (clear.w * 3 / 10..clear.w * 7 / 10).map(|x| {
             let i = ((y * f.w + x) * 4) as usize;
-            f.rgba[i] as f32 * 0.3 + f.rgba[i + 1] as f32 * 0.59 + f.rgba[i + 2] as f32 * 0.11
+            // as it is seen on the dark shelf: a see-through face lets the shelf through
+            let a = f.rgba[i + 3] as f32 / 255.0;
+            (f.rgba[i] as f32 * 0.3 + f.rgba[i + 1] as f32 * 0.59 + f.rgba[i + 2] as f32 * 0.11) * a
         });
         row.clone().sum::<f32>() / row.count() as f32
     };

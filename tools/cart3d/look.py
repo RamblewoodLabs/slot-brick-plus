@@ -74,7 +74,7 @@ def gb_plastic(plastic):
         b.inputs['Roughness'].default_value = 0.42 if plastic == 'grey' else 0.34
 
 
-def gbc_smoke(sc):
+def gbc_smoke(sc, tone='light'):
     """Hero / preview only: typical GBC-only shells are smoky translucent plastic, not DMG grey.
 
     Asset shelf renders keep the opaque 'tint plastic' so Slot can still tint per game.
@@ -91,7 +91,8 @@ def gbc_smoke(sc):
         # Nintendo-Game-Boy-Color-Cartridge.jpg): the green PCB and gold fingers
         # read through the front. Dark "smoke black" is a valid variant, but the
         # iconic look — and the one that was reading as "a little off" — is this.
-        b.inputs['Base Color'].default_value = (0.55, 0.60, 0.63, 1)
+        # 'dark': the darker smoke of shell.rs GB_CLEAR_SHELL (#7c7a8a), the common NA GBC-only pak
+        b.inputs['Base Color'].default_value = (0.20, 0.19, 0.25, 1) if tone == 'dark' else (0.55, 0.60, 0.63, 1)
         if 'Transmission Weight' in b.inputs:
             b.inputs['Transmission Weight'].default_value = 0.85
         elif 'Transmission' in b.inputs:
