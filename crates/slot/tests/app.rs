@@ -2554,7 +2554,7 @@ fn backing_out_of_the_core_picker_puts_the_plastic_back() {
 }
 
 #[test]
-fn a_snes_cart_can_swap_to_the_pal_shape_and_it_is_saved() {
+fn a_snes_cart_offers_no_pal_shape() {
     use slot_ui::CartRow::*;
     let d = common::tmp_root_with_carts(&[]);
     for stem in ["Mario Kart (USA)", "Zzz (USA)"] {
@@ -2564,20 +2564,13 @@ fn a_snes_cart_can_swap_to_the_pal_shape_and_it_is_saved() {
         )
         .unwrap();
     }
-    let (d, mut app) = booted_on_shelf(d);
+    let (_d, mut app) = booted_on_shelf(d);
     assert_eq!(app.selected_stem(), Some("Mario Kart (USA)"));
     press(&mut app, Btn::Start);
-    assert_eq!(
-        rows_of(&mut app),
-        vec![Shape, Reset],
-        "a SNES cart offered a colour"
-    );
+    // North American carts only: nothing to choose but going back to its own.
+    assert_eq!(rows_of(&mut app), vec![Reset], "a SNES cart offered a shape or colour");
     press(&mut app, Btn::Left);
-    let pal = app.cart_menu().unwrap().1.expect("a shape is a change");
-    assert_eq!(pal.outline, slot_store::Outline::Rounded);
-    press(&mut app, Btn::A);
-    let saved = saved_shell(&d, "Mario Kart (USA)").expect("A saved nothing");
-    assert!(saved.starts_with("rounded "), "{saved}");
+    assert_eq!(app.cart_menu().unwrap().1, None, "Left changed a SNES cart");
 }
 
 #[test]

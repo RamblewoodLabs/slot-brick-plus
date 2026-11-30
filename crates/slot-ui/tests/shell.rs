@@ -443,7 +443,11 @@ fn a_nes_cart_is_grey_and_a_famicom_release_coloured_and_steady() {
     assert_eq!(nes_shell_for("Super Mario Bros. (World)"), NES_SHELL);
     assert_eq!(nes_shell_for("Zelda (USA)"), NES_SHELL);
     assert_eq!(nes_shell_for("Japanese Homebrew"), NES_SHELL, "a word, not a region tag");
-    for japan in ["Rockman (Japan)", "Rockman (J)", "Rockman (Japan, USA) (Rev 1)", "Rockman [J]"] {
+    // A game that also came out in North America wears the NES cart.
+    for na in ["Excitebike (Japan, USA)", "Rockman (Japan, USA) (Rev 1)", "Tennis (JU)", "Kid (USA, Europe)"] {
+        assert_eq!(nes_shell_for(na), NES_SHELL, "{na} is not on the NES cart");
+    }
+    for japan in ["Rockman (Japan)", "Rockman (J)", "Rockman [J]", "Rockman (Japan) (Rev 1)"] {
         let s = nes_shell_for(japan);
         assert!(FAMICOM_SHELLS.contains(&s), "{japan} is not in a Famicom plastic");
         assert_eq!(nes_shell_for(japan), s, "{japan} changed colour");
@@ -483,7 +487,7 @@ fn a_european_or_japanese_snes_rom_gets_the_pal_cart_and_a_us_one_keeps_its_own(
 }
 
 #[test]
-fn a_pal_snes_cart_is_the_lighter_grey() {
+fn a_european_snes_rom_wears_the_us_grey() {
     let cart = |stem: &str| slot_store::Cart {
         platform: slot_store::Platform::Snes,
         stem: stem.into(),
@@ -495,5 +499,6 @@ fn a_pal_snes_cart_is_the_lighter_grey() {
         famicom_label: None,
     };
     assert_eq!(slot_ui::shell_for(&cart("Mario (USA)")), slot_ui::SNES_SHELL);
-    assert_eq!(slot_ui::shell_for(&cart("Mario (Europe)")), slot_ui::SNES_PAL_SHELL);
+    // North American carts only.
+    assert_eq!(slot_ui::shell_for(&cart("Mario (Europe)")), slot_ui::SNES_SHELL);
 }
