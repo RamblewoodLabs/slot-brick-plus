@@ -36,7 +36,9 @@ STAGE="$OUT/opk-slotted"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp "$OUT/slotted" "$STAGE/slotted"
-cp rg280v/slotted.desktop "$STAGE/slotted.desktop"
+# GMenu2X only lists an OPK whose metadata file is named *.gcw0.desktop
+# (or *.all.desktop). X-OD-Platform inside slotted.desktop is not enough.
+cp rg280v/slotted.desktop "$STAGE/default.gcw0.desktop"
 cp rg280v/slotted.png "$STAGE/slotted.png"
 cp rg280v/launchers.ini "$STAGE/launchers.ini"
 # A short note inside the OPK; flashing a card is still Jeff's yes.
