@@ -61,6 +61,11 @@ Pinned core commits (from `brick/build-cores.sh` and the vendor tarballs):
 
 - N64 and PSP have no analog stick on these handhelds, so the D-pad drives the stick. On PSP, hold L2 to use the D-pad
   as a D-pad. N64's C buttons are on the face and shoulder buttons.
+- Slot hands a core only the options it names (`PSP_OPT` in `crates/slot-store/src/platform.rs`), never the core's own
+  defaults. PPSSPP starts on its interpreter until told `ppsspp_cpu_core = JIT`, so the PSP's CPU core, and the
+  texture settings a handheld GPU cannot afford (16x anisotropic filtering), are set there. A core option that matters
+  for speed belongs in that list.
+- A PSP or N64 core's warnings and errors (300 lines at most per launch) go to `Slot/Logs/slot.log`.
 - The DS shows both screens but has no touch input yet. DraStic, the usual DS emulator on these handhelds, is closed
   source and can't be redistributed, so the DS shelf runs melonDS.
 - For N64 and PSP, PR #31 also fixes two threading problems: a core that asks for its framebuffer from its own thread
