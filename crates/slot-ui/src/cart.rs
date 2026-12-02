@@ -695,6 +695,46 @@ pub fn clean_label(stem: &str) -> String {
     }
 }
 
+/// The name each cart of a shelf is announced by (the title card): its `label_text`, plus the
+/// tags that tell it from another cart whose bare name is the same.
+///
+/// `clean_label` drops every bracketed group, so "Armor Attack (1982)" and "Armor Attack (1982)
+/// (Spinner Hack)" both read "Armor Attack", and scrolling past the pair looked like a duplicate.
+/// A cart that is the only one of its name keeps the bare name. Of a group that shares one, the
+/// tags every member has (the year) stay dropped, and each member names what only some have;
+/// a member with nothing of its own (the plain one) keeps the bare name. Members that still tie
+/// are told apart by their whole file name.
+pub fn shelf_names(carts: &[Cart]) -> Vec<String> {
+    let mut groups: std::collections::HashMap<(usize, String), Vec<usize>> = Default::default();
+    let bare: Vec<String> = carts.iter().map(label_text).collect();
+    for (i, c) in carts.iter().enumerate() {
+        groups.entry((c.platform as usize, bare[i].to_lowercase())).or_default().push(i);
+    }
+    let mut names = bare.clone();
+    for members in groups.values().filter(|m| m.len() > 1) {
+        let tags: Vec<Vec<String>> =
+            members.iter().map(|&i| label_tags(&carts[i].shown_name())).collect();
+        let shared: Vec<&String> =
+            tags[0].iter().filter(|t| tags.iter().all(|other| other.contains(t))).collect();
+        let own: Vec<Vec<&String>> = tags
+            .iter()
+            .map(|t| t.iter().filter(|t| !shared.contains(t)).collect())
+            .collect();
+        for (m, &i) in members.iter().enumerate() {
+            let tied = own.iter().enumerate().any(|(o, other)| o != m && *other == own[m]);
+            names[i] = match (&own[m], tied) {
+                (_, true) => carts[i].shown_name().into_owned(),
+                (extra, _) if extra.is_empty() => bare[i].clone(),
+                (extra, _) => {
+                    let extra: Vec<&str> = extra.iter().map(|t| t.as_str()).collect();
+                    format!("{} ({})", bare[i], extra.join(", "))
+                }
+            };
+        }
+    }
+    names
+}
+
 pub fn label_tags(stem: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut depth = 0u32;
