@@ -80,6 +80,10 @@ pub struct SlotState {
     pub shader_nes: Shader,
     pub shader_snes: Shader,
     pub shader_ps1: Shader,
+    /// A shader chosen for one system of its own (Emulation → that system → Shader), by
+    /// Platform::ALL. None follows what its family has: the NES's for the television systems.
+    /// The first six systems keep theirs in the fields above, so this stays None for them.
+    pub shaders: [Option<Shader>; Platform::ALL.len()],
     /// The PlayStation's dithering: on as it was, off for smoother gradients.
     pub ps1_dithering: bool,
     pub eject_save: bool,
@@ -122,6 +126,40 @@ impl SlotState {
             auto_clock: self.auto_clock,
             update_check: self.update_check,
             ..SlotState::default()
+        }
+    }
+
+    /// The shader a system is drawn with.
+    pub fn shader_of(&self, platform: Platform) -> Shader {
+        match self.shaders[platform.index()] {
+            Some(shader) => shader,
+            None => self.family_shader(platform.def().shader),
+        }
+    }
+
+    /// Set a system's shader: where it is kept depends on whether the system has a shader of
+    /// its own or follows its family's.
+    pub fn set_shader(&mut self, platform: Platform, shader: Shader) {
+        if platform.shader_is_family() {
+            match platform.def().shader {
+                crate::ShaderFamily::Gba => self.shader_gba = shader,
+                crate::ShaderFamily::Gb => self.shader_gb = shader,
+                crate::ShaderFamily::Nes => self.shader_nes = shader,
+                crate::ShaderFamily::Snes => self.shader_snes = shader,
+                crate::ShaderFamily::Ps1 => self.shader_ps1 = shader,
+            }
+        } else {
+            self.shaders[platform.index()] = Some(shader);
+        }
+    }
+
+    fn family_shader(&self, family: crate::ShaderFamily) -> Shader {
+        match family {
+            crate::ShaderFamily::Gba => self.shader_gba,
+            crate::ShaderFamily::Gb => self.shader_gb,
+            crate::ShaderFamily::Nes => self.shader_nes,
+            crate::ShaderFamily::Snes => self.shader_snes,
+            crate::ShaderFamily::Ps1 => self.shader_ps1,
         }
     }
 
@@ -240,6 +278,7 @@ impl Default for SlotState {
             shader_nes: Shader::Off,
             shader_snes: Shader::Off,
             shader_ps1: Shader::Off,
+            shaders: Default::default(),
             ps1_dithering: true,
             eject_save: true,
             autosave_min: AUTOSAVE_MIN_DEFAULT,
@@ -312,6 +351,12 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
             platform_key(platform),
             s.overlay(platform).unwrap_or("")
         );
+    }
+    // shader_md=grid: a system's own shader, where it has chosen one.
+    for platform in Platform::ALL {
+        if let Some(shader) = s.shaders[platform.index()] {
+            let _ = writeln!(text, "shader_{}={}", platform_key(platform), shader.name());
+        }
     }
     for (key, on) in [
         ("menu_sounds", s.menu_sounds),
@@ -393,6 +438,7 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut gb_palettes = None;
     let mut gb_palette = None;
     let mut overlays: [Option<String>; Platform::ALL.len()] = Default::default();
+    let mut shaders: [Option<Shader>; Platform::ALL.len()] = Default::default();
     for line in text.lines().filter(|l| !l.is_empty()) {
         let Some((key, value)) = line.split_once('=') else {
             continue;
@@ -458,6 +504,14 @@ fn parse(text: &str) -> Option<SlotState> {
                 // view_snes=top100: what SELECT left that system's shelf showing.
                 if let Some(platform) = key.strip_prefix("view_").and_then(platform_value) {
                     shelf_views[platform.index()] = crate::ShelfView::parse(value);
+                    continue;
+                }
+                // shader_md=grid: that system's own shader, one of the ones it offers.
+                if let Some(platform) = key.strip_prefix("shader_").and_then(platform_value) {
+                    if !platform.shader_is_family() {
+                        shaders[platform.index()] = Shader::parse(value)
+                            .filter(|s| Shader::choices(platform.def().shader).contains(s));
+                    }
                     continue;
                 }
                 // overlay_gb=<file name>: one for each system, empty for off.
@@ -527,6 +581,7 @@ fn parse(text: &str) -> Option<SlotState> {
         gb_palettes: gb_palettes.unwrap_or(fallback.gb_palettes),
         gb_palette: gb_palette.unwrap_or(fallback.gb_palette),
         overlays,
+        shaders,
         ra_encore: ra_encore.unwrap_or(fallback.ra_encore),
     })
 }

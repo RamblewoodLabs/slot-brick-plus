@@ -22,6 +22,22 @@ press down
 press a
 snap menu-screen-snes
 press b
+# Every other system has a page too: Genesis, and PSP at the end of the list.
+press down     # PlayStation
+press down     # Genesis / Mega Drive
+press a
+snap menu-screen-md
+press b
+press up
+press up
+press up
+press up
+press up       # Game Boy / GBC
+press up       # Aspect, last on the page
+press up       # PSP
+press a
+snap menu-screen-psp
+press b
 press b
 press down
 press a

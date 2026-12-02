@@ -13,7 +13,10 @@ phase Shelf 20000
 press menu
 phase QuickMenu
 press a        # Screen
-press up       # PlayStation, last on the page
+press down     # GBA
+press down     # NES
+press down     # SNES
+press down     # PlayStation
 press a
 snap menu-screen-ps1
 press b

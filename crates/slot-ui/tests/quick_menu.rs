@@ -148,17 +148,65 @@ fn the_rows_run_in_the_order_the_user_chose() {
         QuickRow::CLOCK.map(QuickRow::label),
         ["Date & Time", "Auto Clock"]
     );
-    assert_eq!(
-        QuickRow::SCREEN.map(QuickRow::label),
-        [
-            "Game Boy / GBC",
-            "Game Boy Advance",
-            "NES",
-            "SNES",
-            "PlayStation",
-            "Aspect"
-        ]
-    );
+    // Every system has a page: the first five, then the rest in the shelves' order, then the
+    // aspect every system starts from. (N64, DS and PSP are left out on the RG280V.)
+    let mut screen = vec![
+        "Game Boy / GBC",
+        "Game Boy Advance",
+        "NES",
+        "SNES",
+        "PlayStation",
+        "Genesis / Mega Drive",
+        "Master System",
+        "Game Gear",
+        "Arcade",
+        "TurboGrafx-16",
+        "Atari 2600",
+        "Intellivision",
+        "Atari Lynx",
+        "Atari 7800",
+        "Game & Watch",
+        "ColecoVision",
+        "Atari 5200",
+        "Atari 800",
+        "Vectrex",
+        "Sega 32X",
+    ];
+    if !cfg!(feature = "rg280v") {
+        screen.extend(["Nintendo 64", "Nintendo DS", "PSP"]);
+    }
+    screen.push("Aspect");
+    assert_eq!(QuickRow::SCREEN.map(QuickRow::label).to_vec(), screen);
+    // Each of them opens a page of Shader, Overlay and Aspect, and B comes back to it.
+    for o in QuickRow::OTHERS {
+        assert_eq!(o.screen.child(), Some(o.page[0]), "{:?}", o.platform);
+        assert_eq!(o.screen.screen_of(), Some(o.platform));
+        assert_eq!(o.page.map(QuickRow::label), ["Shader", "Overlay", "Aspect"]);
+        assert_eq!(o.page[0].shader_of(), Some(o.platform));
+        assert_eq!(o.page[1].overlay_of(), Some(o.platform));
+        assert_eq!(o.page[2].aspect_of(), Some(o.platform));
+        for row in o.page {
+            assert_eq!(row.page(), &o.page[..], "{row:?}");
+            assert_eq!(row.parent(), Some(o.screen), "{row:?}");
+        }
+        assert!(o.screen.opens(), "{:?}", o.platform);
+        assert_eq!(o.screen.page(), &QuickRow::SCREEN[..]);
+    }
+    // Every system Slot can launch is reachable from Emulation, one way or another.
+    let covered: Vec<slot_store::Platform> = [
+        slot_store::Platform::Gba,
+        slot_store::Platform::Gb,
+        slot_store::Platform::Gbc,
+        slot_store::Platform::Nes,
+        slot_store::Platform::Snes,
+        slot_store::Platform::Ps1,
+    ]
+    .into_iter()
+    .chain(QuickRow::OTHERS.iter().map(|o| o.platform))
+    .collect();
+    for platform in slot_store::Platform::ALL {
+        assert!(covered.contains(&platform), "{platform:?} has no Emulation page");
+    }
     assert_eq!(
         QuickRow::SCREEN_GB.map(QuickRow::label),
         [
@@ -200,7 +248,25 @@ fn the_rows_run_in_the_order_the_user_chose() {
             Platform::Gba,
             Platform::Nes,
             Platform::Snes,
-            Platform::Ps1
+            Platform::Ps1,
+            Platform::Md,
+            Platform::Sms,
+            Platform::Gg,
+            Platform::Arcade,
+            Platform::Pce,
+            Platform::A2600,
+            Platform::Intv,
+            Platform::Lynx,
+            Platform::A7800,
+            Platform::Gw,
+            Platform::Coleco,
+            Platform::A5200,
+            Platform::A800,
+            Platform::Vectrex,
+            Platform::S32x,
+            Platform::N64,
+            Platform::Nds,
+            Platform::Psp
         ]
     );
     assert_eq!(

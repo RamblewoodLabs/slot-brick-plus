@@ -1057,6 +1057,15 @@ impl Platform {
         self as usize
     }
 
+    /// The first six systems keep their shader in the saved state's family fields. Every
+    /// other system starts on its family's and can take one of its own.
+    pub fn shader_is_family(self) -> bool {
+        matches!(
+            self,
+            Platform::Gba | Platform::Gb | Platform::Gbc | Platform::Nes | Platform::Snes | Platform::Ps1
+        )
+    }
+
     pub fn dir_name(self) -> &'static str {
         self.def().dir
     }
