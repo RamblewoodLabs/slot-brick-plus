@@ -122,6 +122,8 @@ fn open_named(
         eprintln!("slot: no GLES on this device for {}", platform.name());
         return None;
     }
+    // Only a GPU core's warnings go to slot.log; the software cores stay quiet.
+    slot_retro::core_warnings(platform.def().gles);
     for path in paths {
         if !path.exists() {
             continue;

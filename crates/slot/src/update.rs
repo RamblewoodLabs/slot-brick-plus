@@ -465,13 +465,16 @@ fn download_binary(m: &Manifest, path: &Path, progress: &Progress) -> Result<(),
 /// for installing from a computer. On a Slot OS card, slot-os/ (its libraries, drivers and a
 /// new boot.img, which init installs) and the boot logo are Slot's too; stock zips have none.
 pub fn ours(rel: &str) -> bool {
-    const OURS: [&str; 8] = [
+    const OURS: [&str; 9] = [
         ".slot-boot/",
         "Apps/Slot/",
         "Apps/SlotBootRestore/",
         "Apps/StartupCheck/",
         "Apps/BootLogo/",
         "Slot/System/",
+        // PPSSPP's own open-source data (fonts, shaders, compat lists), which the PSP core
+        // cannot start well without. Nothing of the player's goes in this folder.
+        "Slot/BIOS/PPSSPP/",
         "Slot/Overlays/",
         "slot-os/",
     ];
@@ -926,6 +929,8 @@ mod tests {
         for rel in [
             "Slot/System/slot",
             "Slot/System/licenses/a.txt",
+            "Slot/BIOS/PPSSPP/compat.ini",
+            "Slot/BIOS/PPSSPP/flash0/font/ltn0.pgf",
             ".slot-boot/boot.sh",
             "Apps/Slot/launch.sh",
             "Apps/BootLogo/Image/README.txt",
@@ -942,6 +947,7 @@ mod tests {
             "Slot/Saves/GB/a.sav",
             "Slot/Config/wifi.txt",
             "Slot/BIOS/gba_bios.bin",
+            "Slot/BIOS/PPSSPPX/mine.bin",
             "Slot/AUTOBOOT",
             "Apps/BootLogo/Image/boot.png",
             "trimui/app/MainUI",
