@@ -12,7 +12,7 @@ pub use ffi::{
     NETPACKET_UNSEQUENCED,
 };
 pub use hw::preload as preload_gles;
-pub use libretro::LibretroCore;
+pub use libretro::{core_warnings, LibretroCore};
 pub use link::{Link, LinkChannel, LoopbackLink};
 pub use mock::MockCore;
 pub use rumble::Rumble;

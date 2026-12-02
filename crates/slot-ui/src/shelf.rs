@@ -82,6 +82,8 @@ pub struct Shelf {
     pub carts: Vec<Cart>,
     pub index: usize,
     pub scroll: f32,
+    /// What each cart is announced by: its bare name, told apart from a same-named cart.
+    names: Vec<String>,
     faces: Vec<Option<TexId>>,
     /// Each see-through cart's light (`glint`).
     glints: Vec<Option<crate::cart::Glass>>,
@@ -110,6 +112,7 @@ pub struct Shelf {
 impl Shelf {
     pub fn new(carts: Vec<Cart>) -> Self {
         Shelf {
+            names: crate::cart::shelf_names(&carts),
             shells: carts.iter().map(backing).collect(),
             glints: carts.iter().map(glint).collect(),
             faces: vec![None; carts.len()],
@@ -151,6 +154,7 @@ impl Shelf {
         keep: Option<&str>,
     ) {
         let at = keep.and_then(|stem| carts.iter().position(|c| c.stem == stem));
+        self.names = crate::cart::shelf_names(&carts);
         self.shells = carts.iter().map(backing).collect();
         self.glints = carts.iter().map(glint).collect();
         self.faces = faces;
@@ -180,6 +184,11 @@ impl Shelf {
             }),
             _ => self.favorite(i).then_some(1.0),
         }
+    }
+
+    /// The name cart `i` is announced by (the title card).
+    pub fn name_of(&self, i: usize) -> Option<&str> {
+        self.names.get(i).map(String::as_str)
     }
 
     pub fn favorite(&self, i: usize) -> bool {
@@ -451,9 +460,37 @@ impl Shelf {
                 self.star_pop = None;
             }
         }
-        let accel = -2.0 * OMEGA * self.vel - OMEGA * OMEGA * (self.scroll - self.scroll_target());
-        self.vel += accel * dt;
-        self.scroll += self.vel * dt;
+        self.spring(dt);
+    }
+
+    /// One step of the critically damped spring toward the target, solved exactly.
+    ///
+    /// Stepping it with plain Euler (`vel += accel * dt`) turns the damping term into
+    /// `vel * (1 - 2 * OMEGA * dt)`, which is negative once a frame takes longer than about 45 ms:
+    /// the velocity flips and the shelf visibly slides one slot backwards though the selection
+    /// has moved on. A frame does run that long on the Brick when a cart newly in view loads its
+    /// face. The closed form is right for any `dt`, and a scroll that has reached its target stops
+    /// there instead of swinging back across it.
+    fn spring(&mut self, dt: f32) {
+        let dt = dt.clamp(0.0, 0.5);
+        if dt == 0.0 {
+            return;
+        }
+        let target = self.scroll_target();
+        let x = self.scroll - target;
+        let b = self.vel + OMEGA * x;
+        let e = (-OMEGA * dt).exp();
+        let nx = (x + b * dt) * e;
+        let nv = (self.vel - OMEGA * b * dt) * e;
+        if x != 0.0 && nx * x < 0.0 {
+            // Past the target (the spring was already moving toward it faster than it could
+            // stop): stay on it rather than bounce back.
+            self.scroll = target;
+            self.vel = 0.0;
+            return;
+        }
+        self.scroll = target + nx;
+        self.vel = nv;
     }
 
     /// Where the selected cart's foot rests, when the shelf is still.

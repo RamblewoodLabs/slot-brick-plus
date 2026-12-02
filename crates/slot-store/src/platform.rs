@@ -229,7 +229,18 @@ const NDS_OPT: &[(&str, &str)] = &[
     ("melonds_boot_directly", "enabled"),
 ];
 /// The PSP's own 480x272, frameskip 1 with auto frameskip, the settings H700 players use.
+/// Slot does not hand a core its declared defaults: an option left out here is one the core
+/// never hears about, and PPSSPP then starts on its slowest CPU (the plain interpreter, set
+/// in retro_load_game before it reads any option) and its desktop texture settings. So the
+/// CPU core and the settings a handheld GPU cannot afford are named, not left to defaults.
 const PSP_OPT: &[(&str, &str)] = &[
+    // The dynarec. Left unset the core runs the interpreter, a few frames a second on an A53.
+    ("ppsspp_cpu_core", "JIT"),
+    // Its desktop default is 16x anisotropic filtering; the GE8300 and Mali-G31 cannot pay it.
+    ("ppsspp_texture_anisotropic_filtering", "disabled"),
+    ("ppsspp_texture_replacement", "disabled"),
+    // North American games: Cross confirms.
+    ("ppsspp_button_preference", "Cross"),
     ("ppsspp_internal_resolution", "480x272"),
     ("ppsspp_frameskip", "1"),
     ("ppsspp_frameskiptype", "Number of frames"),
@@ -1194,5 +1205,27 @@ mod tests {
         );
         assert_eq!(Platform::ALL.iter().filter(|p| p.shipped()).count(),
             if cfg!(feature = "rg280v") { 21 } else { 24 });
+    }
+
+    #[test]
+    fn psp_names_its_cpu_core_and_drops_the_desktop_texture_settings() {
+        // PPSSPP starts on its interpreter unless told "JIT": Slot hands a core no defaults.
+        let opt = |k: &str| {
+            Platform::Psp
+                .def()
+                .options
+                .iter()
+                .find(|(key, _)| *key == k)
+                .map(|(_, v)| *v)
+        };
+        assert_eq!(opt("ppsspp_cpu_core"), Some("JIT"));
+        assert_eq!(opt("ppsspp_texture_anisotropic_filtering"), Some("disabled"));
+        assert_eq!(opt("ppsspp_button_preference"), Some("Cross"));
+        for (i, (key, _)) in Platform::Psp.def().options.iter().enumerate() {
+            assert!(
+                Platform::Psp.def().options[..i].iter().all(|(k, _)| k != key),
+                "{key} is set twice"
+            );
+        }
     }
 }

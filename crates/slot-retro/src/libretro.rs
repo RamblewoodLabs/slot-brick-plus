@@ -104,7 +104,43 @@ unsafe fn with_host<R>(f: impl FnOnce(&mut Host) -> R) -> Option<R> {
     Some(f(&mut *p))
 }
 
-unsafe extern "C" fn log_noop(_level: c_uint, _fmt: *const c_char) {}
+/// A GPU core's warnings and errors (RETRO_LOG_WARN is 2) reach slot.log even without
+/// SLOT_CORE_LOG: a PSP or N64 game that will not start otherwise leaves no trace of why.
+/// At most WARN_LINES lines per launch, so a chatty core cannot flood the card.
+static WARN_LOG: AtomicBool = AtomicBool::new(false);
+static WARN_LEFT: AtomicUsize = AtomicUsize::new(0);
+const WARN_LINES: usize = 300;
+
+/// Turns the capped warning log on for the core about to be opened (a GPU core), or off.
+pub fn core_warnings(on: bool) {
+    WARN_LEFT.store(if on { WARN_LINES } else { 0 }, Ordering::SeqCst);
+    WARN_LOG.store(on, Ordering::SeqCst);
+}
+
+unsafe extern "C" fn log_warnings(
+    level: c_uint,
+    fmt: *const c_char,
+    a: usize,
+    b: usize,
+    c: usize,
+    d: usize,
+) {
+    if level < 2 || !WARN_LOG.load(Ordering::Relaxed) {
+        return;
+    }
+    let left = WARN_LEFT.load(Ordering::Relaxed);
+    if left == 0
+        || WARN_LEFT
+            .compare_exchange(left, left - 1, Ordering::SeqCst, Ordering::Relaxed)
+            .is_err()
+    {
+        return;
+    }
+    if left == 1 {
+        eprintln!("core: (no more core warnings this launch)");
+    }
+    log_stderr(level, fmt, a, b, c, d);
+}
 
 /// With SLOT_CORE_LOG set, a core's messages go to stderr. The callback is C-variadic; on
 /// the 64-bit targets Slot runs on (aarch64, and x86-64 for the simulator) the first
@@ -294,7 +330,7 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
             (*(data as *mut LogCallback)).log = if std::env::var_os("SLOT_CORE_LOG").is_some() {
                 log_stderr as *const c_void
             } else {
-                log_noop as *const c_void
+                log_warnings as *const c_void
             };
             true
         }

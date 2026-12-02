@@ -1257,8 +1257,11 @@ impl App {
         {
             return None;
         }
-        let cart = self.shelf().carts.get(self.shelf().index)?;
-        let name = slot_ui::label_text(cart);
+        let shelf = self.shelf();
+        let cart = shelf.carts.get(shelf.index)?;
+        let name = shelf
+            .name_of(shelf.index)
+            .map_or_else(|| slot_ui::label_text(cart), str::to_string);
         Some(match self.ranked_place() {
             Some(place) => format!("#{place} {name}"),
             None => name,
