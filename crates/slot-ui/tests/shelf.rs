@@ -935,3 +935,89 @@ fn a_cart_pushed_onto_the_row_draws_rather_than_stopping_the_device() {
         "the row holding a cart the shells never heard of did not draw both its neighbours"
     );
 }
+
+/// Right presses with a slow frame now and then (a newly seen cart loading its face): the shelf
+/// must only ever slide forward, never back a slot while the selection moves on.
+#[test]
+fn right_presses_with_slow_frames_never_slide_backwards() {
+    for slow in [0.03_f32, 0.05, 0.08, 0.12, 0.25] {
+        let mut s = shelf_with(40);
+        let mut last = s.scroll;
+        let mut frame = 0;
+        for press in 0..60 {
+            s.right();
+            // About 85 ms between presses at 60 fps, one frame in every six slow.
+            for _ in 0..5 {
+                frame += 1;
+                s.update(if frame % 6 == 0 { slow } else { 1.0 / 60.0 });
+                assert!(
+                    s.scroll >= last - 1e-4,
+                    "slow frame {slow}s: scroll went back {last} -> {} at press {press}",
+                    s.scroll
+                );
+                last = s.scroll;
+            }
+        }
+        settle(&mut s);
+        assert!((s.scroll - s.scroll_target()).abs() < 1e-3);
+    }
+}
+
+#[test]
+fn one_long_frame_lands_on_the_target_without_swinging_back() {
+    let mut s = shelf_with(10);
+    s.right();
+    s.update(0.1);
+    assert!(s.scroll > 0.0 && s.scroll <= 1.0 + 1e-4, "scroll {}", s.scroll);
+    let mut last = s.scroll;
+    for _ in 0..120 {
+        s.update(1.0 / 60.0);
+        assert!(s.scroll >= last - 1e-5);
+        last = s.scroll;
+    }
+}
+
+fn vectrex_cart(stem: &str) -> Cart {
+    Cart {
+        platform: Platform::Vectrex,
+        stem: stem.to_string(),
+        rom: format!("Games/VECTREX/{stem}.vec").into(),
+        label: None,
+        code: String::new(),
+        shell: None,
+        title: String::new(),
+        famicom_label: None,
+    }
+}
+
+#[test]
+fn a_hack_beside_its_original_is_named_apart_on_the_title_card() {
+    let s = Shelf::new(
+        [
+            "Armor Attack (1982) (Spinner Hack)",
+            "Armor Attack (1982)",
+            "Star Trek - The Motion Picture (1982) (controller hack) [h1]",
+            "Star Trek - The Motion Picture (1982)",
+            "Berzerk (1982)",
+        ]
+        .map(vectrex_cart)
+        .to_vec(),
+    );
+    let names: Vec<_> = (0..5).map(|i| s.name_of(i).unwrap()).collect();
+    assert_eq!(
+        names,
+        [
+            "Armor Attack (Spinner Hack)",
+            "Armor Attack",
+            "Star Trek The Motion Picture (controller hack, h1)",
+            "Star Trek The Motion Picture",
+            "Berzerk",
+        ]
+    );
+}
+
+#[test]
+fn carts_that_tie_even_on_their_tags_fall_back_to_the_file_name() {
+    let s = Shelf::new(vec![vectrex_cart("Game (A) (B)"), vectrex_cart("Game (B) (A)")]);
+    assert_ne!(s.name_of(0), s.name_of(1));
+}
