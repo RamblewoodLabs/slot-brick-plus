@@ -221,10 +221,14 @@ stick, the stick clicks and the F1/F2 keys do nothing yet.
 **Wi-Fi status:** the icon beside the clock shows whether Wi-Fi is connected, on but not
 reaching the network, or off.
 
+**Emulation:** HOME → Emulation has a page for every system, each with Shader, Overlay and Aspect
+(the Game Boys and GBA also Color Correction, the PlayStation Dithering). A system's shader is its own.
+The Aspect row at the bottom of the list is the one every system starts from.
+
 **Overlays:** pick one under **HOME → Emulation →** the system **→ Overlay**. Slot comes with
 KrutzOtrem's overlays for the Brick (the *Vanilla* set for GB, GBC and GBA, the *CRT* set for NES
 and SNES; MIT, see `Slot/System/licenses`). Add your own 1024×768 PNGs to `Slot/Overlays/GB`,
-`GBC`, `GBA`, `NES` or `SNES`. The game is fitted into the part of the overlay that isn't fully
+`GBC`, `GBA`, `NES` or `SNES`, or the folder of any other system (every system has an Overlay row). The game is fitted into the part of the overlay that isn't fully
 opaque; while one is on, the picture size shortcuts do nothing.
 In game, `HOME + L1` / `R1` steps through them and Off. More of KrutzOtrem's
 sets are at <https://github.com/KrutzOtrem/Trimui-Brick-Overlays>.

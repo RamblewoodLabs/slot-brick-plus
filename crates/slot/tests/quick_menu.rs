@@ -276,7 +276,10 @@ fn screen_opens_a_page_per_system_each_with_its_own_page_and_b_comes_back_up() {
     open_at(&mut a, QuickRow::Screen);
     press(&mut a, Btn::A);
     assert_eq!(a.quick_menu(), Some(QuickRow::ScreenGb));
-    for want in [QuickRow::ScreenGba, QuickRow::ScreenNes, QuickRow::ScreenSnes, QuickRow::ScreenPs1, QuickRow::ScreenGb] {
+    for &want in QuickRow::SCREEN[1..QuickRow::SCREEN.len() - 1]
+        .iter()
+        .chain([&QuickRow::Aspect, &QuickRow::ScreenGb])
+    {
         press(&mut a, Btn::Down);
         assert_eq!(a.quick_menu(), Some(want), "the page did not wrap on itself");
     }
@@ -287,6 +290,7 @@ fn screen_opens_a_page_per_system_each_with_its_own_page_and_b_comes_back_up() {
         QuickRow::GbPalettes,
         QuickRow::GbOverlay,
         QuickRow::GbcOverlay,
+        QuickRow::AspectGb,
         QuickRow::GbShader,
     ] {
         press(&mut a, Btn::Down);
@@ -311,6 +315,60 @@ fn screen_opens_a_page_per_system_each_with_its_own_page_and_b_comes_back_up() {
     assert_eq!(a.quick_menu(), Some(QuickRow::Screen));
     press(&mut a, Btn::B);
     assert_eq!(a.quick_menu(), None);
+}
+
+#[test]
+fn every_other_system_has_a_page_of_its_own_whose_rows_work() {
+    let (d, mut a, _) = on_carousel();
+    for o in QuickRow::OTHERS {
+        // From Emulation, down to the system, in, and B back out.
+        open_at(&mut a, o.screen);
+        press(&mut a, Btn::A);
+        assert_eq!(a.quick_menu(), Some(o.page[0]), "{:?}", o.platform);
+        for want in [o.page[1], o.page[2], o.page[0]] {
+            press(&mut a, Btn::Down);
+            assert_eq!(a.quick_menu(), Some(want), "{:?}'s page did not wrap", o.platform);
+        }
+        press(&mut a, Btn::B);
+        assert_eq!(a.quick_menu(), Some(o.screen), "{:?}", o.platform);
+        // The aspect row shows something to change, and an overlay row has a name.
+        assert!(a.quick_value(o.page[0]).is_some(), "{:?} Shader shows nothing", o.platform);
+        assert!(a.quick_value(o.page[2]).is_some(), "{:?} Aspect shows nothing", o.platform);
+        assert_eq!(a.overlay_text(o.platform), "Off");
+    }
+    // A shader is the system's own: the Genesis's does not move the NES's or the Master System's.
+    open_at(&mut a, QuickRow::MdShader);
+    assert_eq!(a.quick_value(QuickRow::MdShader), Some(QuickValue::Off));
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::MdShader), Some(QuickValue::Sharp));
+    let s = read_slot_state(d.path());
+    assert_eq!(s.shader_of(Platform::Md), Shader::Sharp);
+    assert_eq!(s.shader_of(Platform::Sms), Shader::Off);
+    assert_eq!(s.shader_nes, Shader::Off);
+    // The Game Boy family's choices, for the handheld ones: they start on its Simpletex.
+    open_at(&mut a, QuickRow::LynxShader);
+    assert_eq!(a.quick_value(QuickRow::LynxShader), Some(QuickValue::Simpletex));
+    for want in [Shader::Off, Shader::Sharp, Shader::Grid, Shader::Simpletex] {
+        press(&mut a, Btn::Right);
+        assert_eq!(read_slot_state(d.path()).shader_of(Platform::Lynx), want);
+    }
+    // Overlay rows step that system's overlays, and nobody else's.
+    let dir = d.path().join("Overlays/A2600");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Frame.png"), b"x").unwrap();
+    open_at(&mut a, QuickRow::A2600Overlay);
+    press(&mut a, Btn::Right);
+    let s = read_slot_state(d.path());
+    assert_eq!(s.overlay(Platform::A2600), Some("Frame.png"));
+    assert_eq!(s.overlay(Platform::A5200), None);
+    assert_eq!(a.overlay_text(Platform::A2600), "Frame");
+    // The aspect is kept for that system alone.
+    open_at(&mut a, QuickRow::AspectPce);
+    assert_eq!(a.quick_value(QuickRow::AspectPce), Some(QuickValue::AspectDefault));
+    press(&mut a, Btn::Right);
+    assert_ne!(a.quick_value(QuickRow::AspectPce), Some(QuickValue::AspectDefault));
+    assert_eq!(a.quick_value(QuickRow::AspectMd), Some(QuickValue::AspectDefault));
+    assert_eq!(a.quick_value(QuickRow::AspectNes), Some(QuickValue::AspectDefault));
 }
 
 #[test]

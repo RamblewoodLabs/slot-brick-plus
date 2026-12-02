@@ -216,6 +216,7 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             shader_nes: Shader::Off,
             shader_snes: Shader::Off,
             shader_ps1: Shader::Off,
+            shaders: Default::default(),
             ps1_dithering: true,
             eject_save: true,
             autosave_min: AUTOSAVE_MIN_DEFAULT,
@@ -643,4 +644,51 @@ fn an_old_states_gba_grid_becomes_sharp_once_and_a_chosen_grid_stays() {
     s.shader_gba = Shader::Grid;
     write_slot_state(d.path(), &s).unwrap();
     assert_eq!(read_slot_state(d.path()).shader_gba, Shader::Grid);
+}
+
+#[test]
+fn a_system_after_the_first_six_keeps_a_shader_of_its_own() {
+    let d = tmp_root();
+    // A card from before: the television systems follow the NES's shader, the handhelds the GB's.
+    std::fs::write(
+        d.path().join("Config/slot.state"),
+        "cart=Emerald\nbrightness=3\nblue_light=1\nvolume=40\nmuted=1\nclock_set=1\nutc_offset_min=-300\nshader_nes=grid\nshader_gb=off\n",
+    )
+    .unwrap();
+    let old = read_slot_state(d.path());
+    assert_eq!(old.shader_of(Platform::Md), Shader::Grid, "Genesis followed the NES");
+    assert_eq!(old.shader_of(Platform::Lynx), Shader::Off, "Lynx followed the Game Boys");
+    assert!(old.shaders.iter().all(Option::is_none));
+
+    let mut s = old;
+    s.set_shader(Platform::Md, Shader::Sharp);
+    assert_eq!(s.shader_of(Platform::Md), Shader::Sharp);
+    assert_eq!(s.shader_of(Platform::Sms), Shader::Grid, "the Master System kept the NES's");
+    assert_eq!(s.shader_of(Platform::Nes), Shader::Grid, "and so did the NES itself");
+    // The first six still write the family fields.
+    s.set_shader(Platform::Gbc, Shader::Simpletex);
+    assert_eq!(s.shader_gb, Shader::Simpletex);
+    assert_eq!(s.shaders[Platform::Gbc.index()], None);
+
+    write_slot_state(d.path(), &s).unwrap();
+    let text = std::fs::read_to_string(d.path().join("Config/slot.state")).unwrap();
+    assert!(text.lines().any(|l| l == "shader_md=sharp"), "{text}");
+    assert!(!text.lines().any(|l| l.starts_with("shader_sms=")), "{text}");
+    let back = read_slot_state(d.path());
+    assert_eq!(back.shader_of(Platform::Md), Shader::Sharp);
+    assert_eq!(back.shader_of(Platform::Sms), Shader::Grid);
+    assert_eq!(back, s);
+}
+
+#[test]
+fn a_shader_the_system_does_not_offer_is_ignored() {
+    let d = tmp_root();
+    // The Game Boy's family offers no Lcd3x, and the first six never read a line of their own.
+    std::fs::write(
+        d.path().join("Config/slot.state"),
+        "cart=Emerald\nbrightness=3\nblue_light=1\nvolume=40\nmuted=1\nclock_set=1\nutc_offset_min=-300\nshader_lynx=lcd3x\nshader_md=bogus\nshader_gbc=grid\n",
+    )
+    .unwrap();
+    let s = read_slot_state(d.path());
+    assert!(s.shaders.iter().all(Option::is_none), "{:?}", s.shaders);
 }

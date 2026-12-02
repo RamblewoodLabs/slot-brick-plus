@@ -1644,6 +1644,9 @@ impl App {
             QuickRow::NesShader => Some(shader_value(self.state.shader_nes)),
             QuickRow::SnesShader => Some(shader_value(self.state.shader_snes)),
             QuickRow::Ps1Shader => Some(shader_value(self.state.shader_ps1)),
+            slot_ui::other_shader_rows!() => row
+                .shader_of()
+                .map(|platform| shader_value(self.state.shader_of(platform))),
             QuickRow::Ps1Dithering => Some(QuickValue::flag(self.state.ps1_dithering)),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
             QuickRow::SoundMenu => Some(QuickValue::flag(self.state.menu_sounds)),
@@ -1708,6 +1711,8 @@ impl App {
             | QuickRow::NesOverlay
             | QuickRow::SnesOverlay
             | QuickRow::Ps1Overlay
+            | slot_ui::other_overlay_rows!()
+            | slot_ui::other_screen_rows!()
             | QuickRow::Wifi
             | QuickRow::CartArt
             | QuickRow::Achievements
@@ -1759,6 +1764,7 @@ impl App {
             QuickRow::AspectNes => Some(self.aspect_system_value(Platform::Nes)),
             QuickRow::AspectSnes => Some(self.aspect_system_value(Platform::Snes)),
             QuickRow::AspectPs1 => Some(self.aspect_system_value(Platform::Ps1)),
+            slot_ui::other_aspect_rows!() => row.aspect_of().map(|p| self.aspect_system_value(p)),
         }
     }
 
@@ -2452,13 +2458,7 @@ impl App {
     }
 
     pub fn screen_shader(&self) -> Shader {
-        match self.platform.def().shader {
-            slot_store::ShaderFamily::Gba => self.state.shader_gba,
-            slot_store::ShaderFamily::Gb => self.state.shader_gb,
-            slot_store::ShaderFamily::Nes => self.state.shader_nes,
-            slot_store::ShaderFamily::Snes => self.state.shader_snes,
-            slot_store::ShaderFamily::Ps1 => self.state.shader_ps1,
-        }
+        self.state.shader_of(self.platform)
     }
 
     /// Colour correction for the system being played: the Game Boys share one, the GBA has its
@@ -3039,6 +3039,7 @@ impl App {
             | QuickRow::ScreenNes
             | QuickRow::ScreenSnes
             | QuickRow::ScreenPs1
+            | slot_ui::other_screen_rows!()
             | QuickRow::Game
             | QuickRow::Saving
             | QuickRow::Clock
@@ -3068,6 +3069,8 @@ impl App {
             | QuickRow::SnesShader
             | QuickRow::Ps1Shader
             | QuickRow::Ps1Dithering
+            | slot_ui::other_shader_rows!()
+            | slot_ui::other_overlay_rows!()
             | QuickRow::Font
             | QuickRow::GbOverlay
             | QuickRow::GbcOverlay
@@ -3127,7 +3130,8 @@ impl App {
             | QuickRow::AspectGba
             | QuickRow::AspectNes
             | QuickRow::AspectSnes
-            | QuickRow::AspectPs1 => {}
+            | QuickRow::AspectPs1
+            | slot_ui::other_aspect_rows!() => {}
         }
     }
 
@@ -3162,13 +3166,18 @@ impl App {
             | QuickRow::AspectGba
             | QuickRow::AspectNes
             | QuickRow::AspectSnes
-            | QuickRow::AspectPs1 => {
+            | QuickRow::AspectPs1
+            | slot_ui::other_aspect_rows!() => {
+                let other = row.aspect_of().map(|platform| [platform]);
                 let platforms: &[Platform] = match row {
                     QuickRow::AspectGb => &[Platform::Gb, Platform::Gbc],
                     QuickRow::AspectGba => &[Platform::Gba],
                     QuickRow::AspectNes => &[Platform::Nes],
                     QuickRow::AspectSnes => &[Platform::Snes],
-                    _ => &[Platform::Ps1],
+                    _ => match other.as_ref() {
+                        Some(platform) => platform,
+                        None => &[Platform::Ps1],
+                    },
                 };
                 let current = video_mode::system_mode(&root, platforms[0]);
                 let choices = [
@@ -3228,6 +3237,7 @@ impl App {
                 | QuickRow::AspectNes
                 | QuickRow::AspectSnes
                 | QuickRow::AspectPs1
+                | slot_ui::other_aspect_rows!()
         ) {
             self.cycle_aspect_setting(row, right);
             return;
@@ -3305,6 +3315,17 @@ impl App {
                     return;
                 }
                 *shader = to;
+            }
+            slot_ui::other_shader_rows!() => {
+                let Some(platform) = row.shader_of() else {
+                    return;
+                };
+                let was = s.shader_of(platform);
+                let to = was.step(Shader::choices(platform.def().shader), right);
+                if to == was {
+                    return;
+                }
+                s.set_shader(platform, to);
             }
             QuickRow::Ps1Dithering => {
                 s.ps1_dithering = !s.ps1_dithering;
@@ -3405,6 +3426,8 @@ impl App {
             | QuickRow::NesOverlay
             | QuickRow::SnesOverlay
             | QuickRow::Ps1Overlay
+            | slot_ui::other_overlay_rows!()
+            | slot_ui::other_screen_rows!()
             | QuickRow::Wifi
             | QuickRow::CartArt
             | QuickRow::Achievements
@@ -3447,6 +3470,7 @@ impl App {
             | QuickRow::AspectNes
             | QuickRow::AspectSnes
             | QuickRow::AspectPs1
+            | slot_ui::other_aspect_rows!()
             | QuickRow::GrainBrick
             | QuickRow::Apps => return,
         }
@@ -3476,15 +3500,8 @@ impl App {
     /// The previous or next shader for the system being played, kept; the one it is now.
     fn step_shader_quietly(&mut self, right: bool) -> Shader {
         let choices = Shader::choices(self.platform.def().shader);
-        let shader = match self.platform.def().shader {
-            slot_store::ShaderFamily::Gba => &mut self.state.shader_gba,
-            slot_store::ShaderFamily::Gb => &mut self.state.shader_gb,
-            slot_store::ShaderFamily::Nes => &mut self.state.shader_nes,
-            slot_store::ShaderFamily::Snes => &mut self.state.shader_snes,
-            slot_store::ShaderFamily::Ps1 => &mut self.state.shader_ps1,
-        };
-        *shader = shader.step(choices, right);
-        let now = *shader;
+        let now = self.state.shader_of(self.platform).step(choices, right);
+        self.state.set_shader(self.platform, now);
         self.persist();
         now
     }

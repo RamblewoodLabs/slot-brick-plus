@@ -121,10 +121,191 @@ pub enum QuickRow {
     RaEncore,
     GrainBrick,
     Apps,
+    ScreenMd,
+    MdShader,
+    MdOverlay,
+    AspectMd,
+    ScreenSms,
+    SmsShader,
+    SmsOverlay,
+    AspectSms,
+    ScreenGg,
+    GgShader,
+    GgOverlay,
+    AspectGg,
+    ScreenArcade,
+    ArcadeShader,
+    ArcadeOverlay,
+    AspectArcade,
+    ScreenPce,
+    PceShader,
+    PceOverlay,
+    AspectPce,
+    ScreenA2600,
+    A2600Shader,
+    A2600Overlay,
+    AspectA2600,
+    ScreenIntv,
+    IntvShader,
+    IntvOverlay,
+    AspectIntv,
+    ScreenLynx,
+    LynxShader,
+    LynxOverlay,
+    AspectLynx,
+    ScreenA7800,
+    A7800Shader,
+    A7800Overlay,
+    AspectA7800,
+    ScreenGw,
+    GwShader,
+    GwOverlay,
+    AspectGw,
+    ScreenColeco,
+    ColecoShader,
+    ColecoOverlay,
+    AspectColeco,
+    ScreenA5200,
+    A5200Shader,
+    A5200Overlay,
+    AspectA5200,
+    ScreenA800,
+    A800Shader,
+    A800Overlay,
+    AspectA800,
+    ScreenVectrex,
+    VectrexShader,
+    VectrexOverlay,
+    AspectVectrex,
+    ScreenS32x,
+    S32xShader,
+    S32xOverlay,
+    AspectS32x,
+    ScreenN64,
+    N64Shader,
+    N64Overlay,
+    AspectN64,
+    ScreenNds,
+    NdsShader,
+    NdsOverlay,
+    AspectNds,
+    ScreenPsp,
+    PspShader,
+    PspOverlay,
+    AspectPsp,
+}
+
+/// One of the systems after the first six: its Emulation row and the three rows of its page.
+#[derive(Copy, Clone, Debug)]
+pub struct OtherSystem {
+    pub platform: slot_store::Platform,
+    pub screen: QuickRow,
+    /// Shader, Overlay, Aspect.
+    pub page: [QuickRow; 3],
+}
+
+/// Every `screen` row of the `OTHERS` systems, for a `match` arm.
+#[macro_export]
+macro_rules! other_screen_rows {
+    () => {
+        $crate::QuickRow::ScreenMd
+        | $crate::QuickRow::ScreenSms
+        | $crate::QuickRow::ScreenGg
+        | $crate::QuickRow::ScreenArcade
+        | $crate::QuickRow::ScreenPce
+        | $crate::QuickRow::ScreenA2600
+        | $crate::QuickRow::ScreenIntv
+        | $crate::QuickRow::ScreenLynx
+        | $crate::QuickRow::ScreenA7800
+        | $crate::QuickRow::ScreenGw
+        | $crate::QuickRow::ScreenColeco
+        | $crate::QuickRow::ScreenA5200
+        | $crate::QuickRow::ScreenA800
+        | $crate::QuickRow::ScreenVectrex
+        | $crate::QuickRow::ScreenS32x
+        | $crate::QuickRow::ScreenN64
+        | $crate::QuickRow::ScreenNds
+        | $crate::QuickRow::ScreenPsp
+    };
+}
+
+/// Every `shader` row of the `OTHERS` systems, for a `match` arm.
+#[macro_export]
+macro_rules! other_shader_rows {
+    () => {
+        $crate::QuickRow::MdShader
+        | $crate::QuickRow::SmsShader
+        | $crate::QuickRow::GgShader
+        | $crate::QuickRow::ArcadeShader
+        | $crate::QuickRow::PceShader
+        | $crate::QuickRow::A2600Shader
+        | $crate::QuickRow::IntvShader
+        | $crate::QuickRow::LynxShader
+        | $crate::QuickRow::A7800Shader
+        | $crate::QuickRow::GwShader
+        | $crate::QuickRow::ColecoShader
+        | $crate::QuickRow::A5200Shader
+        | $crate::QuickRow::A800Shader
+        | $crate::QuickRow::VectrexShader
+        | $crate::QuickRow::S32xShader
+        | $crate::QuickRow::N64Shader
+        | $crate::QuickRow::NdsShader
+        | $crate::QuickRow::PspShader
+    };
+}
+
+/// Every `overlay` row of the `OTHERS` systems, for a `match` arm.
+#[macro_export]
+macro_rules! other_overlay_rows {
+    () => {
+        $crate::QuickRow::MdOverlay
+        | $crate::QuickRow::SmsOverlay
+        | $crate::QuickRow::GgOverlay
+        | $crate::QuickRow::ArcadeOverlay
+        | $crate::QuickRow::PceOverlay
+        | $crate::QuickRow::A2600Overlay
+        | $crate::QuickRow::IntvOverlay
+        | $crate::QuickRow::LynxOverlay
+        | $crate::QuickRow::A7800Overlay
+        | $crate::QuickRow::GwOverlay
+        | $crate::QuickRow::ColecoOverlay
+        | $crate::QuickRow::A5200Overlay
+        | $crate::QuickRow::A800Overlay
+        | $crate::QuickRow::VectrexOverlay
+        | $crate::QuickRow::S32xOverlay
+        | $crate::QuickRow::N64Overlay
+        | $crate::QuickRow::NdsOverlay
+        | $crate::QuickRow::PspOverlay
+    };
+}
+
+/// Every `aspect` row of the `OTHERS` systems, for a `match` arm.
+#[macro_export]
+macro_rules! other_aspect_rows {
+    () => {
+        $crate::QuickRow::AspectMd
+        | $crate::QuickRow::AspectSms
+        | $crate::QuickRow::AspectGg
+        | $crate::QuickRow::AspectArcade
+        | $crate::QuickRow::AspectPce
+        | $crate::QuickRow::AspectA2600
+        | $crate::QuickRow::AspectIntv
+        | $crate::QuickRow::AspectLynx
+        | $crate::QuickRow::AspectA7800
+        | $crate::QuickRow::AspectGw
+        | $crate::QuickRow::AspectColeco
+        | $crate::QuickRow::AspectA5200
+        | $crate::QuickRow::AspectA800
+        | $crate::QuickRow::AspectVectrex
+        | $crate::QuickRow::AspectS32x
+        | $crate::QuickRow::AspectN64
+        | $crate::QuickRow::AspectNds
+        | $crate::QuickRow::AspectPsp
+    };
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 106] = [
+    pub const ALL: [QuickRow; 178] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -231,6 +412,78 @@ impl QuickRow {
         QuickRow::RaEncore,
         QuickRow::GrainBrick,
         QuickRow::Apps,
+        QuickRow::ScreenMd,
+        QuickRow::MdShader,
+        QuickRow::MdOverlay,
+        QuickRow::AspectMd,
+        QuickRow::ScreenSms,
+        QuickRow::SmsShader,
+        QuickRow::SmsOverlay,
+        QuickRow::AspectSms,
+        QuickRow::ScreenGg,
+        QuickRow::GgShader,
+        QuickRow::GgOverlay,
+        QuickRow::AspectGg,
+        QuickRow::ScreenArcade,
+        QuickRow::ArcadeShader,
+        QuickRow::ArcadeOverlay,
+        QuickRow::AspectArcade,
+        QuickRow::ScreenPce,
+        QuickRow::PceShader,
+        QuickRow::PceOverlay,
+        QuickRow::AspectPce,
+        QuickRow::ScreenA2600,
+        QuickRow::A2600Shader,
+        QuickRow::A2600Overlay,
+        QuickRow::AspectA2600,
+        QuickRow::ScreenIntv,
+        QuickRow::IntvShader,
+        QuickRow::IntvOverlay,
+        QuickRow::AspectIntv,
+        QuickRow::ScreenLynx,
+        QuickRow::LynxShader,
+        QuickRow::LynxOverlay,
+        QuickRow::AspectLynx,
+        QuickRow::ScreenA7800,
+        QuickRow::A7800Shader,
+        QuickRow::A7800Overlay,
+        QuickRow::AspectA7800,
+        QuickRow::ScreenGw,
+        QuickRow::GwShader,
+        QuickRow::GwOverlay,
+        QuickRow::AspectGw,
+        QuickRow::ScreenColeco,
+        QuickRow::ColecoShader,
+        QuickRow::ColecoOverlay,
+        QuickRow::AspectColeco,
+        QuickRow::ScreenA5200,
+        QuickRow::A5200Shader,
+        QuickRow::A5200Overlay,
+        QuickRow::AspectA5200,
+        QuickRow::ScreenA800,
+        QuickRow::A800Shader,
+        QuickRow::A800Overlay,
+        QuickRow::AspectA800,
+        QuickRow::ScreenVectrex,
+        QuickRow::VectrexShader,
+        QuickRow::VectrexOverlay,
+        QuickRow::AspectVectrex,
+        QuickRow::ScreenS32x,
+        QuickRow::S32xShader,
+        QuickRow::S32xOverlay,
+        QuickRow::AspectS32x,
+        QuickRow::ScreenN64,
+        QuickRow::N64Shader,
+        QuickRow::N64Overlay,
+        QuickRow::AspectN64,
+        QuickRow::ScreenNds,
+        QuickRow::NdsShader,
+        QuickRow::NdsOverlay,
+        QuickRow::AspectNds,
+        QuickRow::ScreenPsp,
+        QuickRow::PspShader,
+        QuickRow::PspOverlay,
+        QuickRow::AspectPsp,
     ];
 
     #[cfg(not(feature = "brick"))]
@@ -430,15 +683,176 @@ impl QuickRow {
     /// Gameplay → Saving: when a game is saved without being asked.
     pub const SAVING: [QuickRow; 2] = [QuickRow::AutoSave, QuickRow::EjectSave];
 
-    /// Screen: a page for each system, holding that system's own picture settings.
-    pub const SCREEN: [QuickRow; 6] = [
+    /// Screen: a page for each system, holding that system's own picture settings. Every
+    /// system Slot launches has one: the first five by hand, then `OTHERS`.
+    #[cfg(not(feature = "rg280v"))]
+    pub const SCREEN: [QuickRow; 24] = [
         QuickRow::ScreenGb,
         QuickRow::ScreenGba,
         QuickRow::ScreenNes,
         QuickRow::ScreenSnes,
         QuickRow::ScreenPs1,
+        QuickRow::ScreenMd,
+        QuickRow::ScreenSms,
+        QuickRow::ScreenGg,
+        QuickRow::ScreenArcade,
+        QuickRow::ScreenPce,
+        QuickRow::ScreenA2600,
+        QuickRow::ScreenIntv,
+        QuickRow::ScreenLynx,
+        QuickRow::ScreenA7800,
+        QuickRow::ScreenGw,
+        QuickRow::ScreenColeco,
+        QuickRow::ScreenA5200,
+        QuickRow::ScreenA800,
+        QuickRow::ScreenVectrex,
+        QuickRow::ScreenS32x,
+        QuickRow::ScreenN64,
+        QuickRow::ScreenNds,
+        QuickRow::ScreenPsp,
         QuickRow::Aspect,
     ];
+    /// N64, DS and PSP stay out of Emulation on the RG280V, as they do out of its shelves.
+    #[cfg(feature = "rg280v")]
+    pub const SCREEN: [QuickRow; 21] = [
+        QuickRow::ScreenGb,
+        QuickRow::ScreenGba,
+        QuickRow::ScreenNes,
+        QuickRow::ScreenSnes,
+        QuickRow::ScreenPs1,
+        QuickRow::ScreenMd,
+        QuickRow::ScreenSms,
+        QuickRow::ScreenGg,
+        QuickRow::ScreenArcade,
+        QuickRow::ScreenPce,
+        QuickRow::ScreenA2600,
+        QuickRow::ScreenIntv,
+        QuickRow::ScreenLynx,
+        QuickRow::ScreenA7800,
+        QuickRow::ScreenGw,
+        QuickRow::ScreenColeco,
+        QuickRow::ScreenA5200,
+        QuickRow::ScreenA800,
+        QuickRow::ScreenVectrex,
+        QuickRow::ScreenS32x,
+        QuickRow::Aspect,
+    ];
+    /// The systems after the first six, each with a page of its own under Emulation: Shader,
+    /// Overlay and Aspect, which every system has (the Shader and Aspect also in the pause menu).
+    pub const OTHERS: [OtherSystem; 18] = [
+        OtherSystem {
+            platform: slot_store::Platform::Md,
+            screen: QuickRow::ScreenMd,
+            page: [QuickRow::MdShader, QuickRow::MdOverlay, QuickRow::AspectMd],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Sms,
+            screen: QuickRow::ScreenSms,
+            page: [QuickRow::SmsShader, QuickRow::SmsOverlay, QuickRow::AspectSms],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Gg,
+            screen: QuickRow::ScreenGg,
+            page: [QuickRow::GgShader, QuickRow::GgOverlay, QuickRow::AspectGg],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Arcade,
+            screen: QuickRow::ScreenArcade,
+            page: [QuickRow::ArcadeShader, QuickRow::ArcadeOverlay, QuickRow::AspectArcade],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Pce,
+            screen: QuickRow::ScreenPce,
+            page: [QuickRow::PceShader, QuickRow::PceOverlay, QuickRow::AspectPce],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::A2600,
+            screen: QuickRow::ScreenA2600,
+            page: [QuickRow::A2600Shader, QuickRow::A2600Overlay, QuickRow::AspectA2600],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Intv,
+            screen: QuickRow::ScreenIntv,
+            page: [QuickRow::IntvShader, QuickRow::IntvOverlay, QuickRow::AspectIntv],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Lynx,
+            screen: QuickRow::ScreenLynx,
+            page: [QuickRow::LynxShader, QuickRow::LynxOverlay, QuickRow::AspectLynx],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::A7800,
+            screen: QuickRow::ScreenA7800,
+            page: [QuickRow::A7800Shader, QuickRow::A7800Overlay, QuickRow::AspectA7800],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Gw,
+            screen: QuickRow::ScreenGw,
+            page: [QuickRow::GwShader, QuickRow::GwOverlay, QuickRow::AspectGw],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Coleco,
+            screen: QuickRow::ScreenColeco,
+            page: [QuickRow::ColecoShader, QuickRow::ColecoOverlay, QuickRow::AspectColeco],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::A5200,
+            screen: QuickRow::ScreenA5200,
+            page: [QuickRow::A5200Shader, QuickRow::A5200Overlay, QuickRow::AspectA5200],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::A800,
+            screen: QuickRow::ScreenA800,
+            page: [QuickRow::A800Shader, QuickRow::A800Overlay, QuickRow::AspectA800],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Vectrex,
+            screen: QuickRow::ScreenVectrex,
+            page: [QuickRow::VectrexShader, QuickRow::VectrexOverlay, QuickRow::AspectVectrex],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::S32x,
+            screen: QuickRow::ScreenS32x,
+            page: [QuickRow::S32xShader, QuickRow::S32xOverlay, QuickRow::AspectS32x],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::N64,
+            screen: QuickRow::ScreenN64,
+            page: [QuickRow::N64Shader, QuickRow::N64Overlay, QuickRow::AspectN64],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Nds,
+            screen: QuickRow::ScreenNds,
+            page: [QuickRow::NdsShader, QuickRow::NdsOverlay, QuickRow::AspectNds],
+        },
+        OtherSystem {
+            platform: slot_store::Platform::Psp,
+            screen: QuickRow::ScreenPsp,
+            page: [QuickRow::PspShader, QuickRow::PspOverlay, QuickRow::AspectPsp],
+        },
+    ];
+
+    fn other(self) -> Option<&'static OtherSystem> {
+        Self::OTHERS
+            .iter()
+            .find(|o| o.screen == self || o.page.contains(&self))
+    }
+
+    /// The system an Emulation page row (one of `OTHERS`) opens the page of.
+    pub fn screen_of(self) -> Option<slot_store::Platform> {
+        Self::OTHERS.iter().find(|o| o.screen == self).map(|o| o.platform)
+    }
+
+    /// The system a Shader row on one of the `OTHERS` pages is for.
+    pub fn shader_of(self) -> Option<slot_store::Platform> {
+        Self::OTHERS.iter().find(|o| o.page[0] == self).map(|o| o.platform)
+    }
+
+    /// The system an Aspect row on one of the `OTHERS` pages is for.
+    pub fn aspect_of(self) -> Option<slot_store::Platform> {
+        Self::OTHERS.iter().find(|o| o.page[2] == self).map(|o| o.platform)
+    }
+
     pub const SCREEN_GB: [QuickRow; 6] = [
         QuickRow::GbShader,
         QuickRow::GbColourCorrection,
@@ -550,6 +964,24 @@ impl QuickRow {
             QuickRow::NesOverlay => Platform::Nes,
             QuickRow::SnesOverlay => Platform::Snes,
             QuickRow::Ps1Overlay => Platform::Ps1,
+            QuickRow::MdOverlay => Platform::Md,
+            QuickRow::SmsOverlay => Platform::Sms,
+            QuickRow::GgOverlay => Platform::Gg,
+            QuickRow::ArcadeOverlay => Platform::Arcade,
+            QuickRow::PceOverlay => Platform::Pce,
+            QuickRow::A2600Overlay => Platform::A2600,
+            QuickRow::IntvOverlay => Platform::Intv,
+            QuickRow::LynxOverlay => Platform::Lynx,
+            QuickRow::A7800Overlay => Platform::A7800,
+            QuickRow::GwOverlay => Platform::Gw,
+            QuickRow::ColecoOverlay => Platform::Coleco,
+            QuickRow::A5200Overlay => Platform::A5200,
+            QuickRow::A800Overlay => Platform::A800,
+            QuickRow::VectrexOverlay => Platform::Vectrex,
+            QuickRow::S32xOverlay => Platform::S32x,
+            QuickRow::N64Overlay => Platform::N64,
+            QuickRow::NdsOverlay => Platform::Nds,
+            QuickRow::PspOverlay => Platform::Psp,
             _ => return None,
         })
     }
@@ -568,6 +1000,12 @@ impl QuickRow {
     }
 
     pub fn page(self) -> &'static [QuickRow] {
+        if self.screen_of().is_some() {
+            return &QuickRow::SCREEN;
+        }
+        if let Some(other) = self.other() {
+            return &other.page;
+        }
         match self {
             QuickRow::LedMode
             | QuickRow::LedTop
@@ -676,6 +1114,9 @@ impl QuickRow {
     }
 
     pub fn parent(self) -> Option<QuickRow> {
+        if let Some(other) = self.other().filter(|o| o.screen != self) {
+            return Some(other.screen);
+        }
         match self.page()[0] {
             QuickRow::LedMode => Some(QuickRow::Lights),
             QuickRow::ScreenGb => Some(QuickRow::Screen),
@@ -700,6 +1141,9 @@ impl QuickRow {
     }
 
     pub fn child(self) -> Option<QuickRow> {
+        if let Some(other) = Self::OTHERS.iter().find(|o| o.screen == self) {
+            return Some(other.page[0]);
+        }
         match self {
             QuickRow::Lights => Some(QuickRow::lights()[0]),
             QuickRow::Screen => Some(QuickRow::SCREEN[0]),
@@ -729,6 +1173,78 @@ impl QuickRow {
     pub fn label(self) -> &'static str {
         match self {
             QuickRow::Wifi => "Wi-Fi",
+            QuickRow::ScreenMd => "Genesis / Mega Drive",
+            QuickRow::ScreenSms => "Master System",
+            QuickRow::ScreenGg => "Game Gear",
+            QuickRow::ScreenArcade => "Arcade",
+            QuickRow::ScreenPce => "TurboGrafx-16",
+            QuickRow::ScreenA2600 => "Atari 2600",
+            QuickRow::ScreenIntv => "Intellivision",
+            QuickRow::ScreenLynx => "Atari Lynx",
+            QuickRow::ScreenA7800 => "Atari 7800",
+            QuickRow::ScreenGw => "Game & Watch",
+            QuickRow::ScreenColeco => "ColecoVision",
+            QuickRow::ScreenA5200 => "Atari 5200",
+            QuickRow::ScreenA800 => "Atari 800",
+            QuickRow::ScreenVectrex => "Vectrex",
+            QuickRow::ScreenS32x => "Sega 32X",
+            QuickRow::ScreenN64 => "Nintendo 64",
+            QuickRow::ScreenNds => "Nintendo DS",
+            QuickRow::ScreenPsp => "PSP",
+            QuickRow::MdShader
+            | QuickRow::SmsShader
+            | QuickRow::GgShader
+            | QuickRow::ArcadeShader
+            | QuickRow::PceShader
+            | QuickRow::A2600Shader
+            | QuickRow::IntvShader
+            | QuickRow::LynxShader
+            | QuickRow::A7800Shader
+            | QuickRow::GwShader
+            | QuickRow::ColecoShader
+            | QuickRow::A5200Shader
+            | QuickRow::A800Shader
+            | QuickRow::VectrexShader
+            | QuickRow::S32xShader
+            | QuickRow::N64Shader
+            | QuickRow::NdsShader
+            | QuickRow::PspShader => "Shader",
+            QuickRow::MdOverlay
+            | QuickRow::SmsOverlay
+            | QuickRow::GgOverlay
+            | QuickRow::ArcadeOverlay
+            | QuickRow::PceOverlay
+            | QuickRow::A2600Overlay
+            | QuickRow::IntvOverlay
+            | QuickRow::LynxOverlay
+            | QuickRow::A7800Overlay
+            | QuickRow::GwOverlay
+            | QuickRow::ColecoOverlay
+            | QuickRow::A5200Overlay
+            | QuickRow::A800Overlay
+            | QuickRow::VectrexOverlay
+            | QuickRow::S32xOverlay
+            | QuickRow::N64Overlay
+            | QuickRow::NdsOverlay
+            | QuickRow::PspOverlay => "Overlay",
+            QuickRow::AspectMd
+            | QuickRow::AspectSms
+            | QuickRow::AspectGg
+            | QuickRow::AspectArcade
+            | QuickRow::AspectPce
+            | QuickRow::AspectA2600
+            | QuickRow::AspectIntv
+            | QuickRow::AspectLynx
+            | QuickRow::AspectA7800
+            | QuickRow::AspectGw
+            | QuickRow::AspectColeco
+            | QuickRow::AspectA5200
+            | QuickRow::AspectA800
+            | QuickRow::AspectVectrex
+            | QuickRow::AspectS32x
+            | QuickRow::AspectN64
+            | QuickRow::AspectNds
+            | QuickRow::AspectPsp => "Aspect",
             QuickRow::CartArt => "Cart Art",
             QuickRow::Achievements => "RetroAchievements",
             QuickRow::RaEncore => "Encore Mode",
@@ -864,6 +1380,7 @@ impl QuickRow {
                 | QuickRow::ScreenNes
                 | QuickRow::ScreenSnes
                 | QuickRow::ScreenPs1
+                | crate::other_screen_rows!()
         )
     }
 
